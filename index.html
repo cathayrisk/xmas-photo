@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- 聖誕村攝影師：手機傳照片到電腦。放在 GitHub Pages（公開），裡面沒有金鑰、通行碼、名字。
+     網址的 # 後面是「專案代號.時段編號.簽章」，由電腦上的 QR code 帶過來；# 後面的字不會送到 GitHub。
+     選了照片，手機先照相機記的方向轉正、縮到長邊 4096 以內、轉成 JPEG（相機資料與 GPS 位置都不會留下），再傳到 Supabase 上的 photo-drop。
+     太大傳不了時，先降品質、再縮小，最多試五次。不存任何東西在手機的瀏覽器裡。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>傳照片</title>
+<style>
+  :root { --bg: #fbf6ee; --ink: #2b2420; --soft: #5a4a42; --red: #a3241c; --red-ink: #ffffff; --line: #e3d6c4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 18px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 32rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center; }
+  h1 { font-size: 1.25rem; margin: 0; font-weight: 600; color: var(--soft); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.5rem; min-width: 12rem; padding: 0.75rem 1.5rem;
+         border: 0; border-radius: 999px; background: var(--red); color: var(--red-ink); font: inherit; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+  .btn:focus-visible, #file:focus-visible + .btn { outline: 3px solid var(--ink); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+  #msg { margin: 0; font-size: 1.125rem; min-height: 1.6em; }
+  #msg.bad { color: var(--red); font-weight: 600; }
+  #msg.good { font-weight: 600; }
+  #preview { max-width: 100%; max-height: 40vh; border-radius: 12px; border: 1px solid var(--line); }
+  #file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>聖誕村攝影師</h1>
+  <input type="file" id="file" accept="image/*">
+  <label class="btn" id="pick" for="file">選照片</label>
+  <p id="msg" role="status" aria-live="polite"></p>
+  <button class="btn" id="again" type="button" hidden>再傳一次</button>
+</main>
+<script>
+'use strict';
+(function () {
+  const VERSION = '1';
+  const MAX_SIDE = 4096, MAX_PX = 16000000, MAX_BYTES = 9.5 * 1024 * 1024;
+  // 太大傳不了時依序試：[再縮的比例, JPEG 品質]
+  const STEPS = [[1, 0.92], [1, 0.85], [0.75, 0.85], [0.5, 0.85], [0.35, 0.8]];
+  const $ = id => document.getElementById(id);
+  const S = { phase: 'idle', msg: '', sent: null, status: null };
+
+  function say(text, kind) {
+    S.msg = text;
+    $('msg').textContent = text;
+    $('msg').className = kind || '';
+  }
+  function canPick(on) {
+    $('pick').hidden = !on;
+    $('file').disabled = !on;
+  }
+  function dropPreview() {
+    const pv = $('preview');
+    if (pv) { URL.revokeObjectURL(pv.src); pv.remove(); }
+  }
+
+  // # 後面：專案代號.時段編號.簽章
+  const parts = location.hash.slice(1).split('.');
+  const ok = parts.length === 3 && /^[a-z0-9]{10,40}$/.test(parts[0]) && /^[0-9a-z]{6,12}-[A-Za-z0-9_-]{16}$/.test(parts[1]) && /^[A-Za-z0-9_-]{22}$/.test(parts[2]);
+  const endpoint = ok ? 'https://' + parts[0] + '.supabase.co/functions/v1/photo-drop?a=put' : '';
+  const session = ok ? parts[1] + '.' + parts[2] : '';
+  let blob = null;
+
+  function stop(text) {      // 這個 QR code 不能用了：只能回電腦再按一次
+    S.phase = 'error';
+    canPick(false);
+    $('again').hidden = true;
+    say(text, 'bad');
+  }
+  function retry(text) {     // 連線的問題：同一張再傳一次
+    S.phase = 'retry';
+    canPick(false);
+    $('again').hidden = false;
+    say(text, 'bad');
+  }
+  function idle(text) {      // 照片的問題：換一張
+    S.phase = 'idle';
+    blob = null;
+    dropPreview();
+    $('again').hidden = true;
+    canPick(true);
+    say(text, 'bad');
+  }
+
+  if (!ok) stop('連結不完整，請在電腦上重新掃一次');
+
+  // 先用 <img> 解（照相機記的方向會轉正），不行再用 createImageBitmap
+  async function decode(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        return { src: img, w: img.naturalWidth, h: img.naturalHeight, done() { URL.revokeObjectURL(url); } };
+      }
+    } catch (e) { /* 改用 createImageBitmap */ }
+    URL.revokeObjectURL(url);
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    return { src: bmp, w: bmp.width, h: bmp.height, done() { bmp.close(); } };
+  }
+
+  async function shrink(file) {
+    let pic;
+    try { pic = await decode(file); } catch (e) { throw new Error('decode'); }
+    if (!pic.w || !pic.h) { pic.done(); throw new Error('decode'); }
+    const base = Math.min(1, MAX_SIDE / Math.max(pic.w, pic.h), Math.sqrt(MAX_PX / (pic.w * pic.h)));
+    const c = document.createElement('canvas');
+    let out = null, tries = 0, dw = 0, dh = 0;
+    try {
+      for (const [k, q] of STEPS) {
+        const w = Math.max(1, Math.round(pic.w * base * k)), h = Math.max(1, Math.round(pic.h * base * k));
+        if (w !== dw || h !== dh) {
+          c.width = w; c.height = h;
+          const g = c.getContext('2d');
+          g.fillStyle = '#ffffff';   // 透明的地方變白，不變黑
+          g.fillRect(0, 0, w, h);
+          g.imageSmoothingEnabled = true;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(pic.src, 0, 0, w, h);
+          dw = w; dh = h;
+        }
+        tries++;
+        const b = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
+        if (b && b.size <= MAX_BYTES) { out = b; S.sent = { w, h, bytes: b.size, q, tries }; break; }
+      }
+    } finally {
+      pic.done();
+      c.width = 0; c.height = 0;
+    }
+    if (!out) throw new Error('big');
+    return out;
+  }
+
+  async function send() {
+    S.phase = 'busy';
+    $('again').hidden = true;
+    canPick(false);
+    say('傳送中…');
+    let r;
+    try {
+      r = await fetch(endpoint, { method: 'POST', headers: { 'x-session': session, 'content-type': 'image/jpeg' }, body: await blob.arrayBuffer(), cache: 'no-store', referrerPolicy: 'no-referrer' });
+    } catch (e) {
+      return retry('傳不上去，請再試一次');
+    }
+    S.status = r.status;
+    if (r.status === 200) {
+      S.phase = 'done';
+      blob = null;
+      say('傳好了，回電腦上繼續', 'good');
+      return;
+    }
+    if (r.status === 409) return stop('這個 QR code 已經用過了，請在電腦上再按一次');
+    if (r.status === 410) return stop('這個 QR code 過期了，請在電腦上再按一次');
+    if (r.status === 403) return stop('這個 QR code 不對，請在電腦上再按一次');
+    if (r.status === 413 || r.status === 415 || r.status === 400) return idle('這張照片傳不了，換一張試試');
+    retry('傳不上去，請再試一次');
+  }
+
+  $('file').addEventListener('change', async () => {
+    const f = $('file').files && $('file').files[0];
+    $('file').value = '';
+    if (!f || !ok || S.phase !== 'idle') return;
+    S.phase = 'busy';
+    canPick(false);
+    say('處理中…');
+    try {
+      blob = await shrink(f);
+    } catch (e) {
+      return idle(e && e.message === 'big' ? '這張照片傳不了，換一張試試' : '這張照片打不開，換一張試試');
+    }
+    dropPreview();
+    // 選了照片才放預覽圖，畫面上不會有空的圖框
+    const pv = document.createElement('img');
+    pv.id = 'preview';
+    pv.alt = '要傳的照片';
+    pv.src = URL.createObjectURL(blob);
+    $('msg').before(pv);
+    await send();
+  });
+
+  $('again').addEventListener('click', () => { if (blob && S.phase === 'retry') send(); });
+
+  // 給檢查程式看狀態用；沒有時段簽章、沒有照片內容
+  window.__drop = { version: VERSION, state: () => ({ phase: S.phase, msg: S.msg, sent: S.sent, status: S.status, ok }) };
+})();
+</script>
+</body>
+</html>
