@@ -2,10 +2,12 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<!-- 聖誕村攝影師：手機傳照片到電腦。放在 GitHub Pages（公開），裡面沒有金鑰、通行碼、名字。
+<!-- 聖誕村攝影師：手機傳照片到電腦，拍好的照片再傳回手機。放在 GitHub Pages（公開），裡面沒有金鑰、通行碼、名字。
      網址的 # 後面是「專案代號.時段編號.簽章」，由電腦上的 QR code 帶過來；# 後面的字不會送到 GitHub。
      選了照片，手機先照相機記的方向轉正、縮到長邊 4096 以內、轉成 JPEG（相機資料與 GPS 位置都不會留下），再傳到 Supabase 上的 photo-drop。
-     太大傳不了時，先降品質、再縮小，最多試五次。不存任何東西在手機的瀏覽器裡。 -->
+     太大傳不了時，先降品質、再縮小，最多試五次。
+     成品傳回手機（12/12 加）：傳好之後每 3 秒問一次成品到了沒（帶傳照片時拿到的憑證，別的手機沒有）；電腦按「傳到手機」，照片就出現在這一頁。
+     網址最後多一個 .r 的，是電腦為成品開的 QR code，一打開就拿。拿走後雲端那份就刪掉。不存任何東西在手機的瀏覽器裡。 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
@@ -19,13 +21,14 @@
   main { max-width: 32rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center; }
   h1 { font-size: 1.25rem; margin: 0; font-weight: 600; color: var(--soft); }
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.5rem; min-width: 12rem; padding: 0.75rem 1.5rem;
-         border: 0; border-radius: 999px; background: var(--red); color: var(--red-ink); font: inherit; font-size: 1.25rem; font-weight: 600; cursor: pointer; }
+         border: 0; border-radius: 999px; background: var(--red); color: var(--red-ink); font: inherit; font-size: 1.25rem; font-weight: 600; cursor: pointer; text-decoration: none; }
   .btn:focus-visible, #file:focus-visible + .btn { outline: 3px solid var(--ink); outline-offset: 3px; }
   [hidden] { display: none !important; }
   #msg { margin: 0; font-size: 1.125rem; min-height: 1.6em; }
   #msg.bad { color: var(--red); font-weight: 600; }
   #msg.good { font-weight: 600; }
   #preview { max-width: 100%; max-height: 40vh; border-radius: 12px; border: 1px solid var(--line); }
+  #result { max-width: 100%; max-height: 62vh; border-radius: 12px; border: 1px solid var(--line); }
   #file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>
 </head>
@@ -36,16 +39,25 @@
   <label class="btn" id="pick" for="file">選照片</label>
   <p id="msg" role="status" aria-live="polite"></p>
   <button class="btn" id="again" type="button" hidden>再傳一次</button>
+  <a class="btn" id="save" download="聖誕村紀念照.jpg" hidden>存到手機</a>
 </main>
 <script>
 'use strict';
 (function () {
-  const VERSION = '1';
+  const VERSION = '2';
   const MAX_SIDE = 4096, MAX_PX = 16000000, MAX_BYTES = 9.5 * 1024 * 1024;
   // 太大傳不了時依序試：[再縮的比例, JPEG 品質]
   const STEPS = [[1, 0.92], [1, 0.85], [0.75, 0.85], [0.5, 0.85], [0.35, 0.8]];
+  // 傳好後每 3 秒問一次成品；中繼 30 分鐘後就不給了，這裡最多問 35 分鐘
+  const POLL_MS = 3000, POLL_FOR = 35 * 60 * 1000;
+  // QR code 不能用了（傳照片與拿成品都一樣）：只能回電腦再按一次
+  const GONE = {
+    409: '這個 QR code 已經用過了，請在電腦上再按一次',
+    410: '這個 QR code 過期了，請在電腦上再按一次',
+    403: '這個 QR code 不對，請在電腦上再按一次',
+  };
   const $ = id => document.getElementById(id);
-  const S = { phase: 'idle', msg: '', sent: null, status: null };
+  const S = { phase: 'idle', msg: '', sent: null, status: null, polls: 0, got: null, saved: null };
 
   function say(text, kind) {
     S.msg = text;
@@ -61,12 +73,14 @@
     if (pv) { URL.revokeObjectURL(pv.src); pv.remove(); }
   }
 
-  // # 後面：專案代號.時段編號.簽章
+  // # 後面：專案代號.時段編號.簽章；電腦為成品開的 QR code 最後再多一個 .r
   const parts = location.hash.slice(1).split('.');
-  const ok = parts.length === 3 && /^[a-z0-9]{10,40}$/.test(parts[0]) && /^[0-9a-z]{6,12}-[A-Za-z0-9_-]{16}$/.test(parts[1]) && /^[A-Za-z0-9_-]{22}$/.test(parts[2]);
+  const forBack = parts.length === 4 && parts[3] === 'r';
+  const ok = (parts.length === 3 || forBack) && /^[a-z0-9]{10,40}$/.test(parts[0]) && /^[0-9a-z]{6,12}-[A-Za-z0-9_-]{16}$/.test(parts[1]) && /^[A-Za-z0-9_-]{22}$/.test(parts[2]);
   const endpoint = ok ? 'https://' + parts[0] + '.supabase.co/functions/v1/photo-drop?a=put' : '';
+  const backUrl = ok ? 'https://' + parts[0] + '.supabase.co/functions/v1/photo-drop?a=back' : '';
   const session = ok ? parts[1] + '.' + parts[2] : '';
-  let blob = null;
+  let blob = null, token = null, file = null, noShare = false, pollUntil = 0, waiting = false;
 
   function stop(text) {      // 這個 QR code 不能用了：只能回電腦再按一次
     S.phase = 'error';
@@ -74,7 +88,7 @@
     $('again').hidden = true;
     say(text, 'bad');
   }
-  function retry(text) {     // 連線的問題：同一張再傳一次
+  function retry(text) {     // 連線的問題：同一張再傳一次（拿成品就是再拿一次）
     S.phase = 'retry';
     canPick(false);
     $('again').hidden = false;
@@ -90,6 +104,7 @@
   }
 
   if (!ok) stop('連結不完整，請在電腦上重新掃一次');
+  $('again').textContent = forBack ? '再試一次' : '再傳一次';
 
   // 先用 <img> 解（照相機記的方向會轉正），不行再用 createImageBitmap
   async function decode(file) {
@@ -155,14 +170,89 @@
       S.phase = 'done';
       blob = null;
       say('傳好了，回電腦上繼續', 'good');
+      let j = null;
+      try { j = await r.json(); } catch (e) { j = null; }
+      // 拿成品的憑證：只有傳照片成功的這支手機有。舊版中繼沒給，就不等成品
+      token = j && typeof j.back === 'string' && /^[A-Za-z0-9_-]{22}$/.test(j.back) ? j.back : null;
+      if (token) { waiting = true; pollUntil = Date.now() + POLL_FOR; setTimeout(poll, POLL_MS); }
       return;
     }
-    if (r.status === 409) return stop('這個 QR code 已經用過了，請在電腦上再按一次');
-    if (r.status === 410) return stop('這個 QR code 過期了，請在電腦上再按一次');
-    if (r.status === 403) return stop('這個 QR code 不對，請在電腦上再按一次');
+    if (GONE[r.status]) return stop(GONE[r.status]);
     if (r.status === 413 || r.status === 415 || r.status === 400) return idle('這張照片傳不了，換一張試試');
     retry('傳不上去，請再試一次');
   }
+
+  // 問成品：拿到回 { blob }（雲端那份隨即刪掉），還沒有回 { wait }，這個 QR code 拿不到了回 { status }，連不上回 { net }
+  async function fetchBack() {
+    const headers = { 'x-session': session };
+    if (token) headers['x-back'] = token;
+    let r;
+    try { r = await fetch(backUrl, { method: 'POST', headers, cache: 'no-store', referrerPolicy: 'no-referrer' }); } catch (e) { return { net: true }; }
+    if (r.status === 200 && /^image\/jpeg/.test(r.headers.get('content-type') || '')) {
+      let b = null;
+      try { b = await r.blob(); } catch (e) { return { net: true }; }
+      return b.size >= 1024 ? { blob: b } : { status: 200 };
+    }
+    if (r.status === 200) return { wait: true };
+    if (GONE[r.status]) return { status: r.status };
+    return { net: true, status: r.status };
+  }
+
+  // 傳好照片之後：等電腦按「傳到手機」。拿不到了（過期、拿過了）或等太久就不再問，畫面照舊
+  async function poll() {
+    if (S.phase !== 'done') { waiting = false; return; }
+    S.polls++;
+    const g = await fetchBack();
+    if (S.phase !== 'done') { waiting = false; return; }
+    if (g.blob) { waiting = false; return showResult(g.blob); }
+    if ((g.status && !g.net) || Date.now() >= pollUntil) { waiting = false; return; }
+    setTimeout(poll, POLL_MS);
+  }
+
+  // 電腦為成品開的 QR code：一打開就拿
+  async function openBack() {
+    S.phase = 'busy';
+    canPick(false);
+    $('again').hidden = true;
+    say('下載中…');
+    const g = await fetchBack();
+    S.status = g.blob ? 200 : g.status || null;
+    if (g.blob) return showResult(g.blob);
+    if (g.net) return retry('連不上，請再試一次');
+    stop(GONE[g.status] || GONE[410]);   // 雲端沒有成品了，當成過期
+  }
+
+  // 成品到了：換掉預覽圖，放上拍好的照片與「存到手機」
+  function showResult(b) {
+    S.phase = 'result';
+    S.got = { bytes: b.size };
+    dropPreview();
+    canPick(false);
+    $('again').hidden = true;
+    file = new File([b], '聖誕村紀念照.jpg', { type: 'image/jpeg' });
+    const img = document.createElement('img');
+    img.id = 'result';
+    img.alt = '拍好的照片';
+    img.src = URL.createObjectURL(b);
+    $('msg').before(img);
+    say('');
+    $('save').href = img.src;
+    $('save').hidden = false;
+  }
+
+  // 存到手機：能分享檔案就叫出分享選單（iPhone 選「儲存影像」就存進照片）；不能分享就照一般的下載
+  $('save').addEventListener('click', e => {
+    if (!file || noShare) { S.saved = 'download'; return; }
+    let can = false;
+    try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (err) { can = false; }
+    if (!can) { S.saved = 'download'; return; }
+    e.preventDefault();
+    S.saved = 'share';
+    navigator.share({ files: [file] }).catch(err => {
+      if (err && err.name === 'AbortError') return;   // 自己按了取消
+      noShare = true;                                  // 分享不了：再按一次就直接下載
+    });
+  });
 
   $('file').addEventListener('change', async () => {
     const f = $('file').files && $('file').files[0];
@@ -186,10 +276,16 @@
     await send();
   });
 
-  $('again').addEventListener('click', () => { if (blob && S.phase === 'retry') send(); });
+  $('again').addEventListener('click', () => {
+    if (S.phase !== 'retry') return;
+    if (forBack) openBack();
+    else if (blob) send();
+  });
 
-  // 給檢查程式看狀態用；沒有時段簽章、沒有照片內容
-  window.__drop = { version: VERSION, state: () => ({ phase: S.phase, msg: S.msg, sent: S.sent, status: S.status, ok }) };
+  if (ok && forBack) openBack();
+
+  // 給檢查程式看狀態用；沒有時段簽章、憑證、照片內容
+  window.__drop = { version: VERSION, state: () => ({ phase: S.phase, msg: S.msg, sent: S.sent, status: S.status, ok, forBack, waiting, polls: S.polls, got: S.got, saved: S.saved }) };
 })();
 </script>
 </body>
