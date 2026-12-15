@@ -1,0 +1,1949 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<!-- 只准連 OpenAI（產圖）、Anthropic 與 Supabase 的函式（檢查；公司連不到 Anthropic，改由函式轉，12/11 傍晚。用手機傳照片、成品傳回手機也走這個函式，12/12；產圖也可以經函式，12/14）；別的網址一律擋掉。網路版（tools/make-web-pack.py 做的）只准連 Supabase 的函式。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; connect-src https://wfxanjjlsjlyjddrpgsn.supabase.co; img-src blob: data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>聖誕村攝影師</title>
+<style>
+:root {
+  --night: #0f1b38;
+  --panel: #172a57;
+  --field: #0c1630;
+  --line: #2b4279;
+  --ink: #f4efe6;
+  --dim: #bcc6de;
+  --gold: #f2c46d;
+  --gold-ink: #2a1d05;
+  --bad: #ffab9c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--night); }
+body { margin: 0; color: var(--ink); font: 16px/1.55 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 22px 18px 40px; }
+h1 { margin: 0 0 16px; font-size: 26px; letter-spacing: .06em; }
+h2 { margin: 18px 0 8px; font-size: 18px; color: var(--gold); }
+p { margin: 0; }
+button, .btn { font: inherit; padding: 11px 18px; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, .btn:focus-visible, canvas:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.go { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 700; }
+.quiet { background: none; border-color: transparent; color: var(--dim); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.dim { color: var(--dim); }
+.msg { min-height: 1.55em; margin-top: 12px; }
+.msg.bad { color: var(--bad); }
+.msg.wait { color: var(--gold); }
+.banner { margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: 10px; color: var(--gold); }
+
+.drop { border: 2px dashed var(--line); border-radius: 16px; padding: 64px 20px; text-align: center; background: var(--panel); }
+.drop.over { border-color: var(--gold); }
+.drop .go { padding: 14px 34px; font-size: 18px; }
+.drop p { margin-top: 16px; }
+.drop #sample { margin-top: 16px; }
+.drop .row { justify-content: center; margin-top: 0; }
+#qrBox .row { margin-top: 16px; }
+#qr { display: block; margin: 0 auto; image-rendering: pixelated; }
+
+.work { display: flex; gap: 16px; align-items: flex-start; }
+#board { flex: 0 1 auto; min-width: 0; }
+#photo { display: block; border-radius: 10px; touch-action: none; cursor: crosshair; }
+#hint { margin-top: 10px; min-height: 1.55em; }
+.faces { flex: 0 0 244px; display: grid; gap: 10px; }
+.face { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 6px 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.face.sel { border-color: var(--gold); }
+.face canvas { width: 88px; height: 88px; border-radius: 8px; grid-row: 1 / span 3; align-self: start; }
+.face .top { display: flex; justify-content: space-between; align-items: center; }
+.face .who { font-weight: 700; color: var(--gold); }
+.face button { padding: 6px 12px; min-height: 40px; min-width: 44px; }
+.face .lv { display: flex; gap: 8px; }
+.face label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.face input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); }
+.face .warn { grid-column: 1 / -1; color: var(--bad); }
+
+.shoot { display: flex; gap: 24px; align-items: flex-start; }
+.print { position: relative; flex: 0 1 auto; min-width: 0; margin: 0; padding: 10px; border-radius: 6px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); max-width: 100%; }
+.print canvas, .print img { display: block; width: 100%; height: auto; max-height: 68vh; object-fit: contain; }
+.print.wait canvas { filter: saturate(.35) brightness(.7); }
+.print #pad { touch-action: none; cursor: crosshair; }
+#ring { position: absolute; left: 0; top: 0; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .75); pointer-events: none; }
+.print #loupe { position: absolute; top: 16px; width: min(200px, 28vw); height: min(200px, 28vw); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 12px rgba(0, 0, 0, .55); pointer-events: none; }
+.side { flex: 0 0 300px; min-width: 0; }
+.side .row { margin-top: 0; }
+.side .row + .msg { margin-top: 10px; }
+.side .go { padding: 12px 30px; font-size: 18px; }
+#note2 { margin: 2px 0 14px; }
+#outBox { margin: 0 0 14px; }
+#outQr { display: block; image-rendering: pixelated; }
+#outBox p { margin-top: 8px; }
+#outBox .row { margin-top: 10px; }
+#tools .chips { margin: 0; }
+.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.places button { padding: 0 0 6px; overflow: hidden; line-height: 1.35; }
+.places img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; margin-bottom: 6px; }
+.places button[aria-checked=true] { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chips button { padding: 10px 13px; }
+.chips button[aria-checked=true] { border-color: var(--gold); color: var(--gold); }
+.clothes { display: grid; gap: 7px; margin-bottom: 14px; }
+.clothes .wear { display: grid; gap: 6px; }
+.clothes .top { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+.clothes select { width: 100%; min-height: 40px; padding: 7px 10px; }
+/* 色點：看起來 28 px，按得到 40 px；上下多出來的用負的邊距收回 */
+.dots { display: flex; margin: -6px 0; }
+.dots button { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; border: 8px solid transparent; border-radius: 50%; background-clip: padding-box; }
+.dots button::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.dots button:focus-visible { outline-offset: -2px; }
+.dots button[aria-checked=true]::after { box-shadow: 0 0 0 2px var(--gold); }
+/* 「頭飾」的勾：靠右；和色點一樣，按得到 40 px 高 */
+.clothes .top label { display: flex; gap: 6px; align-items: center; min-height: 40px; margin: -6px 0 -6px auto; cursor: pointer; }
+.clothes .top input { width: 18px; height: 18px; accent-color: var(--gold); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 14px; }
+.opts label, .tick { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.opts input[type=checkbox], .tick input { width: 18px; height: 18px; accent-color: var(--gold); }
+.opts .chips { flex: 0 0 100%; margin: 0; padding-left: 80px; }
+select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); min-width: 0; }
+
+.foot { margin-top: 28px; text-align: right; }
+#org { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 8px; }
+#orgBody p { margin: 6px 0; }
+#orgBody .chips { margin: 10px 0 4px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.three figure { margin: 0; }
+.three canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--field); }
+.three figcaption { color: var(--dim); margin-top: 4px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; margin: 6px 0; }
+th, td { padding: 5px 12px 5px 0; text-align: left; vertical-align: top; white-space: nowrap; }
+td.wrap { white-space: normal; min-width: 260px; }
+th { color: var(--dim); font-weight: 400; }
+
+@media (max-width: 860px) {
+  .work { flex-direction: column; }
+  #board { width: 100%; }
+  .faces { flex: none; width: 100%; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); }
+  .shoot { flex-direction: column; }
+  .print { align-self: center; }
+  .side { flex: none; width: 100%; }
+  .three { grid-template-columns: minmax(0, 1fr); }
+  .drop { padding: 44px 16px; }
+}
+</style>
+<script src="photo-core.js"></script>
+<script src="photo-bg.js"></script>
+<script src="photo-sit.js"></script>
+<script src="backgrounds/thumbs.js"></script>
+<script src="photo-prompts.js"></script>
+<script src="photo-graph-lib.js"></script>
+<script src="photo-graph.js"></script>
+<script src="photo-drop.js"></script>
+<script>
+// 金鑰檔載入前先記下全域變數有哪些，載入後才知道它多了什麼。
+window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
+</script>
+</head>
+<body>
+<main>
+  <h1>聖誕村攝影師</h1>
+  <p id="banner" class="banner" hidden></p>
+
+  <section id="s1">
+    <div id="pickBox" class="drop">
+      <div id="pickBtns" class="row">
+        <button id="pick" class="go" type="button">選照片</button>
+        <button id="phone" class="go" type="button" hidden>用手機傳</button>
+      </div>
+      <p id="pickHint" class="dim">也可以拖進來，或按 Ctrl+V 貼上</p>
+      <button id="sample" type="button" hidden>用範例照片</button>
+      <div id="qrBox" hidden>
+        <canvas id="qr" role="img" aria-label="QR code" hidden></canvas>
+        <p id="qrMsg" role="status"></p>
+        <div class="row"><button id="qrStop" type="button">取消</button></div>
+      </div>
+    </div>
+    <div id="work" class="work" hidden>
+      <div id="board">
+        <canvas id="photo" tabindex="0" aria-label="照片。在臉上拉橢圓圈臉；方向鍵移動、加減號調大小、Delete 拿掉；虛線框住整個人，拉四個角或下緣"></canvas>
+        <p id="hint" class="dim"></p>
+      </div>
+      <div id="faces" class="faces"></div>
+    </div>
+    <p id="msg1" class="msg" role="status"></p>
+    <div id="row1" class="row" hidden>
+      <button id="pick2" type="button">換照片</button>
+      <button id="next" class="go" type="button" disabled>下一步</button>
+    </div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="shoot">
+      <figure id="print" class="print">
+        <canvas id="frame"></canvas>
+        <span id="ring" hidden></span>
+        <canvas id="loupe" width="200" height="200" aria-hidden="true" hidden></canvas>
+      </figure>
+      <div class="side">
+        <div id="places" class="places" role="radiogroup" aria-label="地點" hidden></div>
+        <div id="styles" class="chips" role="radiogroup" aria-label="風格" hidden></div>
+        <div id="poses" class="chips" role="radiogroup" aria-label="坐法" hidden></div>
+        <div id="clothes" class="clothes" hidden></div>
+        <div id="opts" class="opts" hidden>
+          <label><input id="beauty" type="checkbox"> 美顏</label>
+          <label><input id="skin" type="checkbox"> 膚色校正</label>
+          <div id="skinMode" class="chips" role="radiogroup" aria-label="膚色校正" hidden>
+            <button type="button" role="radio" data-mode="orig" aria-checked="true">回到原照</button>
+            <button type="button" role="radio" data-mode="lighter" aria-checked="false">再淡一點</button>
+          </div>
+        </div>
+        <div class="row">
+          <button id="shoot" class="go" type="button">拍照</button>
+          <button id="cancel" type="button" hidden>取消</button>
+          <a id="save" class="btn go" download="聖誕村紀念照.jpg" hidden>下載</a>
+          <button id="send" type="button" hidden>傳到手機</button>
+          <button id="erase" type="button" hidden>塗掉</button>
+          <button id="more" type="button" hidden>再拍一張</button>
+        </div>
+        <div id="tools" class="row" hidden>
+          <div id="brush" class="chips" role="radiogroup" aria-label="筆的粗細">
+            <button type="button" role="radio" data-size="thin" aria-checked="true">細</button>
+            <button type="button" role="radio" data-size="wide" aria-checked="false">粗</button>
+          </div>
+          <button id="undo" type="button" disabled>復原</button>
+          <button id="erased" class="go" type="button">好了</button>
+        </div>
+        <p id="msg2" class="msg" role="status"></p>
+        <p id="note2" class="dim"></p>
+        <div id="outBox" hidden>
+          <canvas id="outQr" role="img" aria-label="QR code" hidden></canvas>
+          <p class="dim">用手機掃，存下照片</p>
+          <div class="row"><button id="outStop" type="button">取消</button></div>
+        </div>
+        <div class="row">
+          <button id="back" type="button">上一步</button>
+          <button id="pick3" type="button" hidden>換照片</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <input id="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.heic,.heif" hidden>
+
+  <p class="foot"><button id="orgBtn" class="quiet" type="button" aria-expanded="false" aria-controls="org">生成過程</button></p>
+  <section id="org" hidden>
+    <div id="orgBody"></div>
+    <div class="row">
+      <button id="copy" type="button" disabled>複製結果</button>
+      <label class="tick"><input id="zoom" type="checkbox" checked autocomplete="off"> 細部評估</label>
+    </div>
+    <p id="orgMsg" class="msg" role="status"></p>
+  </section>
+</main>
+
+<script>
+/* 聖誕村攝影師：放照片 → 圈臉、框住整個人 → 選地點與風格 → 拍照 → 檢查 →（塗掉多出來的東西）→ 下載。
+   規矩：
+   - 背景是先畫好的（六個地點 × 三種風格，backgrounds/）：照片先擺到背景上，模型只把人融進去，回來以後人以外的地方換回原本的背景（photo-bg.js）。
+     鐘樓坡是一個人的獨照，不管照片是什麼姿勢都坐在矮牆上：只用原照的頭，身體由模型照灰色假人的坐姿畫（photo-sit.js）。
+   - 人以原照為準：真實、中世紀的臉用原照貼回去（photo-core.js）；手繪動畫連人一起畫，不貼臉。檢查與重拍照流程圖走（photo-graph.js）。
+   - 中世紀的衣服每套有一張圖（clothes/）：產圖時一起送，每次拍出來才一樣；檢查員看的是文字（photo-prompts.js）。放不下或讀不到圖，整組改用文字畫（12/14 定）。
+     每套三種顏色：選到同一套的人先給不一樣的顏色，也可以自己點（12/14 定）。
+     每套配一種頭飾（clothes/heads.js），預設戴；照片裡已經戴帽子的人，把「頭飾」的勾拿掉。有戴的，頭飾貼在衣服圖的脖子上面，合成一張再送（12/14 定）。
+     貼回時一律套模型畫的明暗（模型依提示詞判斷要不要重新打光）；美顏、膚色校正由使用者勾，預設不勾（12/12 定）。
+   - 金鑰只留在這個函式裡，不進畫面、不進「複製結果」、不進瀏覽器儲存；畫面上也不顯示金鑰讀到了沒、不顯示花費，產圖的模型不給選（12/11 定）。
+     Supabase 函式的網址與通行碼（XMAS_DROP_URL、XMAS_PASS）也一樣：有這兩個，檢查員就經函式呼叫 Claude（不用 ANTHROPIC_API_KEY）。
+     產圖也一樣（12/14 定）：有這兩個就經函式產圖，OpenAI 的金鑰放在函式那邊（不用 OPENAI_API_KEY）；函式是舊版、或還沒放金鑰，而這台電腦有金鑰，才直接連。
+     函式回的 x-shot 是那一張的憑證：檢查員的請求帶著它，函式才轉（流程圖管）。
+   - 手機（12/14 定）：網址 # 後面帶一張票（小鎮按「拍照」時發的，畫成 QR code）。有票就只認票：產圖、檢查都經函式，這一頁沒有任何金鑰。
+     票留在網址上（重新整理還在），不進瀏覽器儲存、不進「複製結果」。等產圖時斷線了，函式會把成品留著（最多 30 分鐘），這一頁每幾秒回去問（?a=again）；
+     收到了、或按了取消，就請函式刪掉（?a=forget）。網路版（下面的 WEB，tools/make-web-pack.py 做的）不讀金鑰檔，沒有票不能拍。
+   - 照片只在這一頁的記憶體裡：不存檔、不進瀏覽器儲存；送出去的只有擺好調亮的照片、空的背景、臉的特寫、衣服的圖、成品、英文提示詞。
+     用手機傳的照片經同一個 Supabase 函式轉過來（photo-drop.js）：這一頁拿走，雲端那份就刪（函式管，見 phone-drop/）。
+     成品「傳到手機」也走這個函式：手機拿走，雲端那份就刪；沒人拿的 30 分鐘後清掉。
+   - 成品上多出來的東西可以自己塗掉（12/13 定）：塗到的地方換回標準背景，臉不能塗；在這台電腦上算，不連網、不花錢。
+   - 檢查員裡有一個放大檢查（12/13 定）：把頭、手、腳放大，和送出前、空的背景並排，逐項看。它比較貴、要等比較久，主辦人可以關掉（只管這次開著的頁面）。
+   - 畫面上不寫「主辦人」「檢查員」「Agent」（12/14 定）：主辦人那一塊叫「生成過程」，檢查員叫「某某評估」「最終審查」（名字都在 CHECK_ZH）。註解照舊。
+   - 瀏覽器儲存只放一個數字（這台電腦拍了幾張）。
+   - 產圖失敗不自動重送（重送可能重複算錢）；自動重拍只在檢查不合格時、最多 1 次（流程圖管）。 */
+(function () {
+  'use strict';
+  const VERSION = '23';
+  const WEB = true;   // 網路版（tools/make-web-pack.py 改成 true）：不讀金鑰檔，只認網址後面的票
+  const NEED = { core: '5', bg: '6', sit: '1', prompts: '11', graph: '10', drop: '3' };   // 旁邊的檔要是這幾版（photo-drop.js 少了或版本不對，只是沒有「用手機傳」與「傳到手機」）
+  const P0 = window.__ph0 || { before: Object.getOwnPropertyNames(window), ev: 'none' };
+  const Core = window.PhotoCore, Bg = window.PhotoBg, Sit = window.PhotoSit, Prompts = window.PhotoPrompts, Graph = window.PhotoGraph;
+  const Lib = window.PhotoGraphLib || null;
+  const Drop = window.PhotoDrop && window.PhotoDrop.VERSION === NEED.drop ? window.PhotoDrop : null;
+  // 示範頁才有（tools/make-demo.js 加的）：假底片、假檢查員。正式頁沒有這個物件。
+  const DEMO = window.__photographerDemo || null;
+  const $ = id => document.getElementById(id);
+
+  const API = 'https://api.openai.com/v1';
+  // 票：網址 # 後面的「專案代號.票號.簽章」（小鎮按「拍照」時向函式要的）。有票就經函式產圖與檢查，這一頁不用金鑰
+  const TICKET_RE = /^#([a-z0-9]{10,40})\.([0-9a-z]{6,12}-[A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22})$/;
+  // 網路版可以釘住 Supabase 的專案代號（tools/make-web-pack.py --ref）：只認這個專案發的票，別人做的連結不會把照片送到別的專案。空的就是不釘
+  const FN_REF = 'wfxanjjlsjlyjddrpgsn';
+  const TK = (function () {
+    const m = DEMO ? null : TICKET_RE.exec(location.hash || '');
+    return m && (!FN_REF || m[1] === FN_REF) ? { url: 'https://' + m[1] + '.supabase.co/functions/v1/photo-drop', ticket: m[2] + '.' + m[3], left: -1 } : null;   // left：這張票還能拍幾張（-1＝還不知道）
+  })();
+  // 用手指的裝置、帶票進來的（手機）：存照片走分享選單
+  const TOUCH = !!TK && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const CFG = {
+    model: 'gpt-image-2.6-sunburst', quality: 'medium',   // 正式拍照固定用 Sunburst（12/11 定）；品質還沒定，先照 12/10 第 8 版
+    places: ['hall', 'street', 'room', 'lane', 'hill', 'gate'], styles: ['real', 'vintage', 'anime'],      // 開放的地點與風格（背景檔：backgrounds/<地點>-<風格>.js）
+    maxFaces: 6,
+    maxPixels: 24e6, maxSide: 6000, minSide: 320,         // 照片太大先縮、太小不收
+    shootTimeoutMs: 240000,
+    againEveryMs: 4000, againUntilMs: 160000,             // 帶票的請求斷線了：隔多久回去問函式一次、問到請求送出後多久為止（函式自己最多等 OpenAI 140 秒）
+    forgetAgainMs: 8000,                                  // 沒收到的（斷線、取消）：隔多久再請函式刪一次（第一次到的時候它可能還沒開始記）
+    helloTimeoutMs: 15000,                                // 開頁問函式一聲，最多等多久
+    gainStep: 1.2, stepMin: -4, stepMax: 4,               // 「亮一點／暗一點」一次差 1.2 倍
+    smallHead: 30,                                        // 原照裡的頭不到這麼多 px 高：提醒可能貼不準
+    keepBg: 3,                                            // 解開的背景最多留幾張（一張約 12 MB）
+    viewQuality: 0.9,                                     // 給檢查員看的圖（JPEG）
+    saveQuality: 0.92                                     // 下載的檔
+  };
+  if (DEMO && DEMO.styles) CFG.styles = DEMO.styles.slice();
+  if (TK) { CFG.maxPixels = 12.5e6; CFG.maxSide = 4096; }   // 手機的畫布比電腦小（iPhone 一張大約 1,670 萬畫素）：照片縮小一點；常見的 4032×3024 不用縮
+  // 試產（主辦人用）：網址最後加 ?trial，改用 Flare、低品質，畫面上方會標出來。畫面上沒有地方可以選；同事雙擊開的不會有。
+  const TRIAL = !DEMO && /[?&]trial(?:[=&]|$)/.test(location.search);
+  if (TRIAL) { CFG.model = 'gpt-image-2.6-flare'; CFG.quality = 'low'; }
+  const STYLE = {
+    real: { zh: '真實', paste: true },
+    vintage: { zh: '中世紀', paste: true, clothes: true },
+    anime: { zh: '手繪動畫', paste: false }                  // 連人一起畫：不貼臉
+  };
+  const PLACE = { hall: '市政廳廣場', street: '家門口', room: '屋裡', lane: '塔下巷', hill: '鐘樓坡 獨照', gate: '城門街' };
+  const POSE = { front: '面向鏡頭', side: '側坐' };           // 鐘樓坡的坐法
+  // 檢查員在畫面上的名字；放大檢查的勾（#zoom）寫的是同一個
+  const CHECK_ZH = { person: '人物評估', scene: '場景評估', seam: '光影評估', likeness: '臉部評估', zoom: '細部評估', review: '最終審查' };
+  const COUNT_KEY = 'photographer-count';
+  const PHASE = { prep: '準備中', develop: '沖洗中', check: '檢查中', retake: '重拍中' };
+  const WHY = {
+    not_found: '沒對上', near_border: '太靠近照片的邊', no_match: '沒有像的地方', low_ncc: '相似度太低', edge: '落在搜尋範圍的邊上',
+    ambiguous: '和第二個候選分不開', inconsistent: '位移和別人不一致', collision: '和別張臉落在同一處', outside: '在畫面外',
+    no_margin: '圈的臉超出原照', too_small: '太小', color_off: '顏色差太多', redrawn: '這個風格不貼臉', fit_error: '本機出錯'
+  };
+  const SIDE = { left: '左', top: '上', right: '右', bottom: '下' };   // 貼回時被原照的邊切到、淡出的那一側
+
+  function say(id, text, kind) {
+    const p = $(id);
+    p.textContent = text || '';
+    p.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  if (!(Core && Bg && Sit && Prompts && Graph) || Core.VERSION !== NEED.core || Bg.VERSION !== NEED.bg || Sit.VERSION !== NEED.sit || Prompts.VERSION !== NEED.prompts || Graph.VERSION !== NEED.graph) {
+    say('msg1', '頁面的檔案不齊，請找工作人員', 'bad');
+    $('pick').disabled = true;
+    return;
+  }
+
+  // ---------- 金鑰 ----------
+  const K = { oai: '', ant: '', drop: '', pass: '', how: '', left: 0, noRelay: false };   // noRelay：函式不能產圖（舊版，或還沒放金鑰），改成直接連了
+  // Supabase 函式的網址：https://<專案代號>.supabase.co/functions/v1/<函式名稱>（最後的斜線拿掉）
+  const DROP_RE = /^https:\/\/[a-z0-9]{10,40}\.supabase\.co\/functions\/v1\/[A-Za-z0-9_-]{1,60}$/;
+  // 把金鑰檔留下的全域變數收進來，然後刪掉（只刪新增的字串變數，別的不碰）。
+  function harvest(how, before) {
+    const added = Object.getOwnPropertyNames(window).filter(n => before.indexOf(n) < 0 && typeof window[n] === 'string');
+    const a = window.OPENAI_API_KEY, b = window.ANTHROPIC_API_KEY;
+    const u = typeof window.XMAS_DROP_URL === 'string' ? window.XMAS_DROP_URL.trim().replace(/\/+$/, '') : '', p = window.XMAS_PASS;
+    let got = false;
+    if (typeof a === 'string' && a && !K.oai) { K.oai = a; got = true; }
+    if (typeof b === 'string' && b && !K.ant) { K.ant = b; got = true; }
+    if (DROP_RE.test(u) && typeof p === 'string' && p.length >= 16 && !K.drop) { K.drop = u; K.pass = p; got = true; }
+    if (got) K.how = K.how ? K.how + '＋' + how : how;
+    added.forEach(n => { try { delete window[n]; } catch (e) { /* 刪不掉的下面會算進去 */ } });
+    K.left = added.filter(n => n in window).length;
+  }
+  if (!DEMO && !WEB) harvest('.env', P0.before);
+
+  // .env 讀不到時的退路：同一個檔改名成 env.js
+  function tryEnvJs() {
+    return new Promise(res => {
+      if (DEMO || WEB || ((K.oai || K.drop) && (K.ant || K.drop))) return res();   // 拍得了、也問得了檢查員就不用再讀
+      const before = Object.getOwnPropertyNames(window), s = document.createElement('script');
+      s.src = 'env.js';
+      s.onload = () => { harvest('env.js', before); res(); };
+      s.onerror = () => res();
+      document.head.appendChild(s);
+    });
+  }
+  // 要顯示或複製的字一律先過這裡：拿掉金鑰本身、像金鑰或代號的字串、電子郵件。
+  function clean(s) {
+    s = String(s == null ? '' : s);
+    [K.oai, K.ant, K.pass].concat(TK ? TK.ticket.split('.') : []).forEach(k => { if (k) s = s.split(k).join('[金鑰]'); });
+    return s
+      .replace(/\b[a-z0-9]{10,40}\.supabase\.co\b/g, '[supabase]')
+      .replace(/\bsk-[A-Za-z0-9_\-*.]{4,}/g, 'sk-…')
+      .replace(/\b(org-|proj_|user-)[A-Za-z0-9_\-]{4,}/g, '$1…')
+      .replace(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g, '[email]')
+      .replace(/\s+/g, ' ')
+      .slice(0, 400);
+  }
+  // 錯誤代碼只留英數與底線（OpenAI 的 error.code）
+  function codeOf(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9_.\-]/g, '').slice(0, 60); }
+
+  // ---------- 走哪裡、能不能拍 ----------
+  // 產圖走哪裡：有票 → 函式（帶票）；有函式的網址與通行碼 → 函式（帶通行碼）；都沒有 → null，直接連 OpenAI（要 OPENAI_API_KEY）。經函式的話金鑰在函式那邊
+  function relayOf() {
+    if (TK) return { via: 'ticket', url: TK.url, head: { 'x-ticket': TK.ticket } };
+    if (K.drop && K.pass && !K.noRelay) return { via: 'relay', url: K.drop, head: { 'x-pass': K.pass } };
+    return null;
+  }
+  // 有地方可以問檢查員嗎
+  const canAsk = () => !!(TK || (K.drop && K.pass) || K.ant);
+  // 函式自己擋下時畫面上的字（代碼是函式回的 error）
+  const FN_TEXT = {
+    ticket: '這個 QR code 不能用，回聖誕村再掃一次', expired: '這個 QR code 過期了，回聖誕村再掃一次', ticket_used: '這個 QR code 的張數拍完了，回聖誕村再掃一次',
+    day_cap: '今天的底片用完了，跟工作人員說一聲', event_cap: '底片用完了，跟工作人員說一聲', ended: '活動結束了', pass: '金鑰有問題，請找工作人員',
+    timeout: '等太久沒有回應，等一下再按', upstream: '攝影棚暫時有狀況，等一下再按', storage: '攝影棚暫時有狀況，等一下再按'
+  };
+  const NOT_READY = '攝影棚還沒準備好，請找工作人員';
+  const isSetup = c => /(^|_)config$/.test(c) || c === 'internal' || c === 'action';      // 函式還沒設好、或是舊版
+  function fnText(c) { return FN_TEXT[c] || (isSetup(c) ? NOT_READY : '沒拍成，請找工作人員'); }
+  // 不能拍的原因（有的話不收照片、不拍）：網路版沒有票（no_ticket），或開頁問函式時它說不行（票不能用、過期、拍完了、活動結束、底片用完、還沒設好）
+  const GATE = { code: '', text: '' };
+  function gate(code) {
+    GATE.code = code;
+    GATE.text = code === 'no_ticket' ? '請回聖誕村按「拍照」，再掃一次 QR code' : FN_TEXT[code] || NOT_READY;
+    $('pick').disabled = true;
+    if (!S.src) say('msg1', GATE.text, 'bad');
+  }
+  // 手機：拍的時候不讓螢幕自己關（關了連線會斷）。只有帶票進來的才要；瀏覽器不支援就算了
+  const WAKE = { lock: null, asked: false };
+  function wake(on) {
+    if (!TK || !navigator.wakeLock) return;
+    if (!on) { const l = WAKE.lock; WAKE.lock = null; if (l) l.release().catch(() => {}); return; }
+    if (WAKE.lock || WAKE.asked) return;
+    WAKE.asked = true;
+    navigator.wakeLock.request('screen').then(l => {
+      WAKE.asked = false;
+      if (!S.busy) { l.release().catch(() => {}); return; }
+      WAKE.lock = l;
+      l.addEventListener('release', () => { if (WAKE.lock === l) WAKE.lock = null; });
+    }, () => { WAKE.asked = false; });
+  }
+
+  // ---------- 狀態 ----------
+  const S = {
+    src: null, sx: null, W: 0, H: 0,      // 原照（整張，放在一個 canvas 裡）
+    small: null, k: 1,                    // 畫面上那張縮小的照片；k：原照 1 px 是畫布幾 px
+    faces: [], sel: -1, drag: null,       // 圈的臉：{ cx, cy, ry, step, occ, clothes, hat }（原照的座標）
+    edge: [null, null, null, null],       // 框住整個人的虛線框：使用者拉過的那幾邊（左、上、右、下，原照的座標）；沒拉過的照圈臉推
+    plan: null, flash: '',
+    screen: 1, place: CFG.places[0], style: CFG.styles[0], pose: 'front',
+    busy: false, runId: 0, abort: null, phase: '', pt: 0, timer: 0,
+    added: 0, isSample: false,
+    from: 'file',                         // 照片從哪裡來：file（選檔、拖放、貼上）｜phone（用手機傳）
+    phoneId: '',                          // 用手機傳的：那個時段的編號（成品先傳回這支手機）
+    prep: null,                           // 上一次準備好的工作單（同一組圈再拍時沿用）
+    zoom: true,                           // 放大檢查（主辦人那一塊可以關）
+    beauty: false, skin: '', skinPick: 'orig',   // 美顏、膚色校正（''＝不校正｜orig＝回到原照｜lighter＝再淡一點）；skinPick：取消勾選時記著選過哪一種
+    url: '', blob: null, tips: [], rec: null, notes: null, heavy: null, sent: null, view: 0,
+    fin: null                             // 交付的那張成品：{ img, place, style, faces（每張臉的橢圓，塗掉時不能塗） }；沒換好背景的是 null，不能塗
+  };
+  const ASPECT = Core.ELL[1] / Core.ELL[2];                 // 圈的橢圓：寬÷高固定，和貼回用的橢圓同一個形狀
+  const DEFAULT_CLOTHES = Object.keys(Prompts.CLOTHES)[0];
+  const PV = 176;                                           // 每張臉放大預覽的邊長（畫布像素）
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const r4 = v => (typeof v === 'number' && isFinite(v) ? Math.round(v * 1e4) / 1e4 : null);
+
+  function el(tag, attrs, kids) {
+    const e = document.createElement(tag);
+    for (const k in (attrs || {})) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (Array.isArray(kids) ? kids : kids == null ? [] : [kids]).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    return e;
+  }
+
+  function countNow() { try { const v = parseInt(localStorage.getItem(COUNT_KEY), 10); return v > 0 ? v : 0; } catch (e) { return 0; } }
+  function bump() { try { localStorage.setItem(COUNT_KEY, String(countNow() + 1)); } catch (e) { /* 存不了就不記 */ } }
+
+  // ---------- 圖 ----------
+  function pixelsOf(canvas) {
+    const id = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
+    return { w: id.width, h: id.height, d: id.data };
+  }
+  function canvasOf(img) {
+    const c = document.createElement('canvas');
+    c.width = img.w; c.height = img.h;
+    const d = img.d instanceof Uint8ClampedArray ? img.d : new Uint8ClampedArray(img.d.buffer, img.d.byteOffset, img.d.length);
+    c.getContext('2d').putImageData(new ImageData(d, img.w, img.h), 0, 0);
+    return c;
+  }
+  function blobOf(img, type, q) {
+    return new Promise((res, rej) => {
+      const c = canvasOf(img);
+      c.toBlob(b => { c.width = c.height = 0; if (b) res(b); else rej(new Error('encode')); }, type, q);
+    });
+  }
+  function b64Of(blob) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result).slice(String(fr.result).indexOf(',') + 1));
+      fr.onerror = () => rej(new Error('read'));
+      fr.readAsDataURL(blob);
+    });
+  }
+  async function jpegB64(img) { return b64Of(await blobOf(img, 'image/jpeg', CFG.viewQuality)); }
+  function bytesOf(b64, type) {
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: type });
+  }
+  async function decodeB64(b64, type) {
+    const bmp = await createImageBitmap(bytesOf(b64, type));
+    const c = document.createElement('canvas');
+    c.width = bmp.width; c.height = bmp.height;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, 0);
+    bmp.close();
+    const img = pixelsOf(c);
+    c.width = c.height = 0;
+    return img;
+  }
+
+  // ---------- 標準背景 ----------
+  // 用到哪一張才讀哪一張：旁邊的 backgrounds/<地點>-<風格>.js，內容是 JPEG 的 base64。合成、檢查、換回背景用的是同一份解開的像素；送給模型的是原檔
+  const BGS = new Map();                 // 代號 → Promise<{ img, canvas, blob }>；只留最近用的幾張
+  function bgOf(place, style) {
+    const key = place + '-' + style, had = BGS.get(key), p = had || loadBg(key);
+    BGS.delete(key);
+    BGS.set(key, p);
+    if (!had) p.catch(() => BGS.delete(key));
+    for (const k of BGS.keys()) { if (BGS.size <= CFG.keepBg) break; BGS.delete(k); }
+    return p;
+  }
+  // 讀旁邊的一支 .js；讀不到也回來，由呼叫的人看東西在不在
+  const loadJs = src => new Promise(res => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = s.onerror = () => { s.remove(); res(); };
+    document.head.appendChild(s);
+  });
+  async function loadBg(key) {
+    const has = () => typeof (window.PHOTO_BG || {})[key] === 'string';
+    if (!has()) await loadJs('backgrounds/' + key + '.js');
+    if (!has()) throw new Error('bg');
+    const b64 = window.PHOTO_BG[key], img = await decodeB64(b64, 'image/jpeg');
+    if (img.w !== Bg.W || img.h !== Bg.H) throw new Error('bg');
+    return { img: img, canvas: canvasOf(img), blob: bytesOf(b64, 'image/jpeg') };
+  }
+
+  // ---------- 衣服的圖（中世紀） ----------
+  // 每套一張，用到哪一套才讀哪一支：旁邊的 clothes/<衣服>.js，內容是 JPEG 的 base64（沒有頭的人形架，沒有人）
+  async function outfitPic(key) {
+    const k = Prompts.plainOf(key), has = () => typeof (window.PHOTO_CLOTHES || {})[k] === 'string';
+    if (!has()) await loadJs('clothes/' + k + '.js');
+    if (!has()) throw new Error('clothes');
+    const body = bytesOf(window.PHOTO_CLOTHES[k], 'image/jpeg');
+    return Prompts.hatOn(key) ? withHead(body, Prompts.baseOf(key)) : body;
+  }
+  // 連頭飾一起的那一張：衣服圖往上加高，把頭飾貼在脖子上面。只有頭飾，沒有頭：圖上有什麼，模型就可能照著畫
+  const HEAD_ROOM = 160;                 // 加高幾列，和 tools/make-headwear.py 的 TALL 一樣
+  async function withHead(body, base) {
+    if (!window.PHOTO_HEADS) await loadJs('clothes/heads.js');
+    const h = (window.PHOTO_HEADS || {})[base];
+    if (!h) throw new Error('heads');
+    const pics = await Promise.all([body, bytesOf(h.png, 'image/png')].map(b => createImageBitmap(b))), b = pics[0], c = el('canvas'), g = (c.width = b.width, c.height = b.height + HEAD_ROOM, c.getContext('2d'));
+    g.drawImage(b, 0, 0, b.width, 8, 0, 0, b.width, HEAD_ROOM);      // 加高的地方：最上面幾列的灰背景拉長
+    g.drawImage(b, 0, HEAD_ROOM);
+    g.drawImage(pics[1], h.x, h.y + HEAD_ROOM);
+    pics.forEach(v => v.close());
+    return blobOf(pixelsOf(c), 'image/jpeg', CFG.saveQuality);
+  }
+  // 選到的衣服的圖放進工作單，接在其他的圖後面送。一次最多送 16 張：放不下、或有一張讀不到，就整組用文字（不會有人照圖、有人照字）
+  async function addOutfits(job) {
+    const keys = Prompts.outfitsOf(job.clothes);
+    job.outfits = []; job.outfitPics = []; job.byText = '';
+    if (DEMO) return;
+    if (!Prompts.outfitsFit(job.n, job.clothes, job.x.pl.mode === 'sit')) { job.byText = 'many'; return; }
+    try { job.outfitPics = await Promise.all(keys.map(outfitPic)); job.outfits = keys; }
+    catch (e) { job.byText = 'missing'; }
+  }
+
+  // ---------- 放照片 ----------
+  function freePhoto() {
+    [S.src, S.small].forEach(c => { if (c) c.width = c.height = 0; });
+    S.src = S.sx = S.small = null;
+    S.prep = S.heavy = S.sent = S.rec = S.notes = null;
+    S.phoneId = '';
+    clearResult();
+  }
+  // 照片太大時要縮成多大（不用縮就是原來的大小）
+  function sizeOf(w, h) {
+    if (!(w * h > CFG.maxPixels || Math.max(w, h) > CFG.maxSide)) return [w, h];
+    const k = Math.min(CFG.maxSide / Math.max(w, h), Math.sqrt(CFG.maxPixels / (w * h)));
+    return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+  }
+  // 解開一張照片：回 { src（可以畫到畫布上）, w, h（要用的大小；太大的是縮小後的）, done（用完叫它）}。解不開就丟錯
+  async function openPic(file) {
+    if (TK) {
+      // 手機：先用 <img> 解（照相機記的方向會轉正，iPhone 拍的 HEIC 它自己的瀏覽器也解得開），縮小交給畫布；不行再用下面的 createImageBitmap
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const z = sizeOf(img.naturalWidth, img.naturalHeight);
+          return { src: img, w: z[0], h: z[1], done: () => URL.revokeObjectURL(url) };
+        }
+      } catch (e) { /* 改用 createImageBitmap */ }
+      URL.revokeObjectURL(url);
+    }
+    let bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const z = sizeOf(bmp.width, bmp.height);
+    if (z[0] !== bmp.width || z[1] !== bmp.height) {
+      bmp.close();
+      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: z[0], resizeHeight: z[1], resizeQuality: 'high' }); }
+      catch (e) { throw new RangeError('big'); }
+    }
+    return { src: bmp, w: z[0], h: z[1], done: () => bmp.close() };
+  }
+  async function openFile(file, from, phoneId) {
+    if (!file) return;
+    cancelRun();
+    stopPhone();                     // 等手機傳的時候改從電腦放照片：不等了
+    const name = String(file.name || ''), type = String(file.type || '');
+    const tell = (t) => { S.flash = t; if (S.screen === 2) say('msg2', t, 'bad'); else if (S.src) refresh1(false); else say('msg1', t, 'bad'); };
+    if (GATE.code) return tell(GATE.text);
+    const heic = /hei[cf]/i.test(type) || /\.hei[cf]$/i.test(name);      // 先試著開（iPhone 的瀏覽器開得了），開不了才說
+    let pic;
+    try { pic = await openPic(file); }
+    catch (e) { return tell(e && e.message === 'big' ? '這張照片太大，打不開' : heic ? '這張是 HEIC，瀏覽器打不開；請換成 JPG 再放進來' : '這個檔打不開，請用 JPG 或 PNG 的照片'); }
+    const w = pic.w, h = pic.h;
+    if (Math.min(w, h) < CFG.minSide) { pic.done(); return tell('這張照片太小'); }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff';            // 透明的地方當成白的
+    x.fillRect(0, 0, w, h);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(pic.src, 0, 0, w, h);
+    pic.done();
+    setPhoto(c);
+    S.from = from === 'phone' ? 'phone' : 'file';
+    S.phoneId = S.from === 'phone' && typeof phoneId === 'string' ? phoneId : '';
+  }
+  function setPhoto(c) {
+    freePhoto();
+    S.src = c; S.sx = c.getContext('2d', { willReadFrequently: true }); S.W = c.width; S.H = c.height;
+    S.faces = []; S.sel = -1; S.edge = [null, null, null, null]; S.flash = ''; S.added = 0; S.isSample = false;
+    show(1);
+    renderOrg();                     // 主辦人那一塊開著的話，上一張的三格圖與數字也一起收掉
+  }
+
+  // ---------- 用手機傳（photo-drop.js）----------
+  // 有 Supabase 函式的網址與通行碼才有這顆鈕。按了開一個時段、畫 QR code；手機傳的照片到了，就當成選好的照片，接著圈臉。
+  // 一個 QR code 只收一張、10 分鐘作廢；雲端那份在這一頁拿走時就刪（函式管）。
+  const PH = { tok: null, run: null };   // tok：這一次等手機的記號（取消或換一次就作廢）；run：photo-drop.js 給的控制
+  const QR_SIZE = 300;                   // QR code 的邊長上限（CSS 像素）
+  function phoneOk() { return !!(Drop && !DEMO && K.drop && K.pass); }
+  function drawPick() {
+    const wait = !!PH.tok;
+    $('pickBtns').hidden = wait; $('pickHint').hidden = wait || !!TK; $('qrBox').hidden = !wait;      // 帶票進來的是手機：不寫「拖進來、Ctrl+V」
+    $('phone').hidden = !phoneOk();
+  }
+  function stopPhone() {
+    if (PH.run) PH.run.cancel();
+    PH.run = PH.tok = null;
+    drawPick();
+  }
+  function startPhone() {
+    if (!phoneOk() || PH.tok || S.src) return;
+    const tok = PH.tok = {};
+    S.flash = '';
+    say('msg1', '');
+    $('qr').hidden = true;
+    $('qrMsg').textContent = '連線中…';
+    drawPick();
+    const done = () => { PH.run = PH.tok = null; drawPick(); };
+    const run = Drop.start({
+      endpoint: K.drop, pass: K.pass,
+      onQr: rows => {
+        if (PH.tok !== tok) return;
+        Drop.paint($('qr'), rows, QR_SIZE);
+        $('qr').hidden = false;
+        $('qrMsg').textContent = '用手機掃，傳一張照片';
+      },
+      onPhoto: blob => { if (PH.tok !== tok) return; const id = run.id; done(); openFile(blob, 'phone', id); },
+      onError: (kind, text) => { if (PH.tok !== tok) return; done(); say('msg1', text, 'bad'); }
+    });
+    if (PH.tok === tok) PH.run = run;
+  }
+  // ---------- 傳到手機（photo-drop.js 的 give）----------
+  // 照片是手機傳的：先交給原本那支手機（它的頁面每 3 秒來問）；交不了（拿過了、交過了、超過時間）或照片不是手機傳的，就畫新的 QR code。
+  // 交給原本那支手機後，鈕變成「改用 QR code」：那支手機的頁面關掉了就靠它。手機拿走，雲端那份就刪（函式管）。
+  const O = { tok: null, run: null, mode: '' };   // mode：''｜wait（連線中）｜sent（交給原本那支手機了）｜qr（等手機掃）｜got（手機拿到了）
+  function stopSend() {
+    if (O.run) O.run.cancel();
+    O.run = O.tok = null; O.mode = '';
+    $('outBox').hidden = true; $('outQr').hidden = true;
+  }
+  function startSend() {
+    if (!phoneOk() || !S.blob || S.busy) return;
+    const qrOnly = O.mode === 'sent';              // 原本那支手機沒來拿：改用 QR code
+    stopSend();
+    const tok = O.tok = {};
+    const mine = () => O.tok === tok;
+    O.mode = 'wait';
+    say('msg2', '連線中…', 'wait');
+    refresh2();
+    const run = Drop.give({
+      endpoint: K.drop, pass: K.pass, blob: S.blob, id: qrOnly ? '' : S.phoneId,
+      onSent: () => { if (!mine()) return; O.mode = 'sent'; say('msg2', '傳到原本那支手機了'); refresh2(); },
+      onQr: rows => {
+        if (!mine()) return;
+        O.mode = 'qr';
+        Drop.paint($('outQr'), rows, QR_SIZE);
+        $('outQr').hidden = false; $('outBox').hidden = false;
+        say('msg2', '');
+        refresh2();
+      },
+      onGot: () => { if (!mine()) return; stopSend(); O.mode = 'got'; say('msg2', '手機拿到了'); refresh2(); },
+      onError: (kind, text) => {
+        if (!mine()) return;
+        const wasQr = O.mode === 'qr';
+        stopSend();
+        // 交給原本那支手機、10 分鐘都沒來拿：不說「QR code 過期」（沒畫過），收起來就好，要再傳就再按
+        say('msg2', kind === 'expired' && !wasQr ? '' : text, 'bad');
+        refresh2();
+      }
+    });
+    if (mine()) O.run = run;
+  }
+
+  // 換照片：有「用手機傳」時回到第一步，選檔或用手機傳都可以；沒有就照舊直接開選檔的視窗
+  function restart() {
+    cancelRun();
+    freePhoto();
+    S.faces = []; S.sel = -1; S.edge = [null, null, null, null]; S.flash = ''; S.W = S.H = 0;
+    show(1);
+    say('msg1', '');
+    renderOrg();
+  }
+
+  // ---------- 圈臉 ----------
+  function headOfFace(f) { return Core.headOf({ ellipse: [f.cx, f.cy, f.ry * ASPECT, f.ry] }); }
+  function minRy() { return Math.max(8, 0.012 * Math.min(S.W, S.H)); }
+  function sortFaces() {
+    const cur = S.faces[S.sel];
+    S.faces.sort((a, b) => a.cx - b.cx);
+    S.sel = cur ? S.faces.indexOf(cur) : -1;
+  }
+  // 臉中央的亮度：只讀臉那一小塊，算的方式和 photo-core.js 的 prep 相同
+  function levelOf(f) {
+    const key = f.cx + ',' + f.cy + ',' + f.ry;
+    if (f.lk === key) return f.lv;
+    const hd = headOfFace(f), h = hd[2] - hd[1];
+    const x0 = Math.max(0, Math.floor(hd[0] - 0.3 * h)), y0 = Math.max(0, Math.floor(hd[1] + 0.35 * h));
+    const x1 = Math.min(S.W, Math.ceil(hd[0] + 0.3 * h) + 1), y1 = Math.min(S.H, Math.ceil(hd[1] + 0.8 * h) + 1);
+    let lv = null;
+    if (x1 - x0 >= 2 && y1 - y0 >= 2) {
+      const id = S.sx.getImageData(x0, y0, x1 - x0, y1 - y0);
+      lv = Core.faceLevel({ w: id.width, h: id.height, d: id.data }, [hd[0] - x0, hd[1] - y0, hd[2] - y0]);
+    }
+    f.lk = key; f.lv = lv;
+    return lv;
+  }
+  function gainsNow() {
+    const auto = Core.autoGains(S.faces.map(levelOf));
+    return S.faces.map((f, i) => clamp(auto[i] * Math.pow(CFG.gainStep, f.step), Core.GAIN_MIN, Core.GAIN_MAX));
+  }
+  // 框住整群人的虛線框：照圈臉推（photo-bg.js 的 bodyBox），使用者拉過的那幾邊照他的；圈的臉一定在框裡、框不出照片
+  function boxNow(heads) {
+    const b = Bg.bodyBox(S.W, S.H, heads), hand = S.edge.some(v => v != null);
+    S.edge.forEach((v, i) => { if (v != null) b[i] = v; });
+    S.faces.forEach(f => {
+      const rx = f.ry * ASPECT;
+      b[0] = Math.min(b[0], f.cx - rx); b[1] = Math.min(b[1], f.cy - f.ry); b[2] = Math.max(b[2], f.cx + rx); b[3] = Math.max(b[3], f.cy + f.ry);
+    });
+    return { box: [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(S.W, b[2]), Math.min(S.H, b[3])], hand: hand };
+  }
+  // 有人要戴頭飾：照片上緣要多留一點
+  const anyHat = () => !!STYLE[S.style].clothes && S.faces.some(f => f.hat);
+  // 照現在圈的臉與框，每個地點會怎麼擺、每張臉要調幾倍、有沒有要提醒的（擺位怎麼算在 photo-bg.js，倍數在 photo-core.js）
+  function planNow() {
+    if (!S.src || !S.faces.length) return null;
+    const heads = S.faces.map(headOfFace), b = boxNow(heads), gains = gainsNow(), fits = {};
+    const n = heads.length, box = b.hand ? b.box : null;
+    CFG.places.forEach(p => {
+      fits[p] = n > Bg.PEOPLE[p] ? { ok: false, why: 'too_many', warnings: [] }
+        : p === Sit.PLACE ? Sit.place(S.W, S.H, heads[0], box, S.pose, S.style, !!S.faces[0].occ)
+          : Bg.place(S.W, S.H, heads, box, p, S.style, anyHat());
+    });
+    const per = S.faces.map((f, i) => {
+      const rx = f.ry * ASPECT, inside = k => f.cx - k * rx >= 0 && f.cx + k * rx <= S.W && f.cy - k * f.ry >= 0 && f.cy + k * f.ry <= S.H;
+      return { out: !inside(1), tight: !inside(1.3), small: heads[i][2] - heads[i][1] < CFG.smallHead, dark: gains[i] > 3 };
+    });
+    const good = CFG.places.filter(p => fits[p].ok);
+    return { heads: heads, gains: gains, per: per, box: b.box, hand: b.hand, full: Bg.isFull(S.H, b.box), fits: fits, good: good, why: good.length ? '' : fits[CFG.places[0]].why,
+      smallPhoto: good.length > 0 && good.every(p => fits[p].warnings.some(w => w.code === 'small_photo')) };
+  }
+  // 圈的橢圓（要貼回的那一塊）在不在這張圖裡；多留半個像素給四捨五入。
+  // 頭頂是從橢圓推算的，可以在圖外：頭髮被照片上緣切到的照片照樣拍（12/11 公司那次「頁面出錯（range）」）
+  function ellipseIn(h, size) {
+    const E = Core.ELL, hh = h[2] - h[1], cy = h[1] + E[0] * hh;
+    return h[0] - E[1] * hh >= -0.5 && h[0] + E[1] * hh <= size[0] + 0.5 && cy - E[2] * hh >= -0.5 && cy + E[2] * hh <= size[1] + 0.5;
+  }
+
+  function layout() {
+    if (!S.src || S.screen !== 1) return;
+    const side = window.matchMedia('(max-width: 860px)').matches ? 0 : 260;      // 旁邊那一欄卡片 244＋間隔 16
+    const cv = $('photo'), availW = Math.max(200, $('work').clientWidth - side), maxH = Math.max(260, Math.round(window.innerHeight * 0.62));
+    const k = Math.min(availW / S.W, maxH / S.H);
+    const cw = Math.max(1, Math.round(S.W * k)), ch = Math.max(1, Math.round(S.H * k)), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    if (S.small) S.small.width = S.small.height = 0;
+    S.small = document.createElement('canvas');
+    S.small.width = cv.width; S.small.height = cv.height;
+    const x = S.small.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(S.src, 0, 0, cv.width, cv.height);
+    S.k = cv.width / S.W;
+    draw();
+  }
+
+  function ring(x, f, k, grow) {
+    x.beginPath();
+    x.ellipse(f.cx * k, f.cy * k, f.ry * ASPECT * k + grow, f.ry * k + grow, 0, 0, 2 * Math.PI);
+    x.stroke();
+  }
+  function dashBox(x, b, k, u) {
+    const r = [b[0] * k + 2 * u, b[1] * k + 2 * u, (b[2] - b[0]) * k - 4 * u, (b[3] - b[1]) * k - 4 * u];      // 貼著照片的邊時也看得到
+    x.setLineDash([10 * u, 7 * u]);
+    x.lineWidth = 4 * u; x.strokeStyle = 'rgba(9, 14, 32, .65)'; x.strokeRect(r[0], r[1], r[2], r[3]);
+    x.lineWidth = 2 * u; x.strokeStyle = '#fff6dc'; x.strokeRect(r[0], r[1], r[2], r[3]);
+    x.setLineDash([]);
+    const dot = (px, py, w, h) => {
+      x.beginPath(); x.rect(px - w / 2, py - h / 2, w, h);
+      x.fillStyle = '#fff6dc'; x.fill();
+      x.lineWidth = 2 * u; x.strokeStyle = 'rgba(9, 14, 32, .85)'; x.stroke();
+    };
+    [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0], r[1] + r[3]], [r[0] + r[2], r[1] + r[3]]].forEach(p => dot(p[0], p[1], 10 * u, 10 * u));
+    dot(r[0] + r[2] / 2, r[1] + r[3], 34 * u, 8 * u);
+  }
+  function draw() {
+    const cv = $('photo');
+    if (!S.small || !cv.width) return;
+    const x = cv.getContext('2d'), k = S.k, u = cv.width / (cv.clientWidth || cv.width);   // u：畫面 1 px 是畫布幾 px
+    x.drawImage(S.small, 0, 0);
+    if (S.plan) dashBox(x, S.plan.box, k, u);
+    S.faces.forEach((f, i) => {
+      const sel = i === S.sel;
+      x.lineWidth = (sel ? 5 : 4) * u; x.strokeStyle = 'rgba(9, 14, 32, .75)'; ring(x, f, k, 0);
+      x.lineWidth = (sel ? 3 : 2) * u; x.strokeStyle = sel ? '#f2c46d' : '#fff6dc'; ring(x, f, k, 0);
+      if (sel) {
+        [f.cy - f.ry, f.cy + f.ry].forEach(y => {
+          x.beginPath(); x.arc(f.cx * k, y * k, 7 * u, 0, 2 * Math.PI);
+          x.fillStyle = '#f2c46d'; x.fill();
+          x.lineWidth = 2 * u; x.strokeStyle = 'rgba(9, 14, 32, .85)'; x.stroke();
+        });
+      }
+      // 編號（由左到右）
+      const tx = f.cx * k, ty = Math.max(13 * u, (f.cy - f.ry) * k - 18 * u);
+      x.beginPath(); x.arc(tx, ty, 12 * u, 0, 2 * Math.PI);
+      x.fillStyle = 'rgba(9, 14, 32, .8)'; x.fill();
+      x.fillStyle = '#f2c46d'; x.font = '700 ' + Math.round(16 * u) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(String(i + 1), tx, ty + u);
+    });
+    const g = S.drag && S.drag.ghost;
+    if (g) {
+      x.lineWidth = 4 * u; x.strokeStyle = 'rgba(9, 14, 32, .75)'; ring(x, g, k, 0);
+      x.lineWidth = 2 * u; x.strokeStyle = '#f2c46d'; ring(x, g, k, 0);
+    }
+  }
+
+  function drawCard(i) {
+    const card = $('faces').children[i], f = S.faces[i];
+    if (!card || !f) return;
+    const cv = card.querySelector('canvas'), x = cv.getContext('2d', { willReadFrequently: true });
+    const hd = headOfFace(f), box = Core.closeupBox(hd, S.W, S.H), s = box[2] - box[0], k = PV / s;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(S.src, box[0], box[1], s, s, 0, 0, PV, PV);
+    // 照送出去時的倍數調亮，看到的就是模型會看到的亮度
+    const id = x.getImageData(0, 0, PV, PV), g = S.plan ? S.plan.gains[i] : 1;
+    const out = Core.run(Core.brighten({ w: PV, h: PV, d: id.data }, [[(hd[0] - box[0]) * k, (hd[1] - box[1]) * k, (hd[2] - box[1]) * k]], [g]));
+    id.data.set(out.d);
+    x.putImageData(id, 0, 0);
+    const E = f.occ ? Core.ELL_OCCLUDED : Core.ELL, h = hd[2] - hd[1];
+    x.lineWidth = 2; x.strokeStyle = 'rgba(242, 196, 109, .95)';
+    x.beginPath();
+    x.ellipse((hd[0] - box[0]) * k, (hd[1] + E[0] * h - box[1]) * k, E[1] * h * k, E[2] * h * k, 0, 0, 2 * Math.PI);
+    x.stroke();
+  }
+  function updateCards(only) {
+    const kids = $('faces').children;
+    S.faces.forEach((f, i) => {
+      const card = kids[i];
+      if (!card) return;
+      card.classList.toggle('sel', i === S.sel);
+      if (only != null && only !== i) return;
+      drawCard(i);
+      const p = S.plan ? S.plan.per[i] : {}, g = S.plan ? S.plan.gains[i] : 1;
+      card.querySelector('.warn').textContent = p.out ? '不在照片裡' : (p.small || p.dark || p.tight) ? '可能貼不準' : '';
+      card.querySelector('.darker').disabled = f.step <= CFG.stepMin || g <= Core.GAIN_MIN + 1e-9;
+      card.querySelector('.lighter').disabled = f.step >= CFG.stepMax || g >= Core.GAIN_MAX - 1e-9;
+    });
+  }
+  function buildCards() {
+    const box = $('faces');
+    box.textContent = '';
+    S.faces.forEach((f, i) => {
+      const n = i + 1;
+      const del = el('button', { type: 'button', class: 'del', 'aria-label': '拿掉第 ' + n + ' 位的圈' }, '拿掉');
+      const darker = el('button', { type: 'button', class: 'darker', 'aria-label': '第 ' + n + ' 位暗一點' }, '暗');
+      const lighter = el('button', { type: 'button', class: 'lighter', 'aria-label': '第 ' + n + ' 位亮一點' }, '亮');
+      const occ = el('input', { type: 'checkbox' });
+      occ.checked = !!f.occ;
+      const card = el('div', { class: 'face' }, [
+        el('canvas', { width: PV, height: PV, 'aria-hidden': 'true' }),
+        el('div', { class: 'top' }, [el('span', { class: 'who' }, '第 ' + n + ' 位'), del]),
+        el('div', { class: 'lv' }, [darker, lighter]),
+        el('label', null, [occ, '臉被擋到']),
+        el('p', { class: 'warn' })
+      ]);
+      card.addEventListener('pointerdown', () => { if (S.sel !== S.faces.indexOf(f)) { S.sel = S.faces.indexOf(f); updateCards(-1); draw(); } });
+      del.addEventListener('click', () => { S.faces.splice(S.faces.indexOf(f), 1); S.sel = -1; regroup(); touched(); refresh1(); });
+      darker.addEventListener('click', () => { f.step = Math.max(CFG.stepMin, f.step - 1); touched(); refresh1(false); });
+      lighter.addEventListener('click', () => { f.step = Math.min(CFG.stepMax, f.step + 1); touched(); refresh1(false); });
+      occ.addEventListener('change', () => { f.occ = occ.checked; touched(); refresh1(false); });
+      box.appendChild(card);
+    });
+  }
+  function touched() { S.flash = ''; }
+  // 多一位、少一位：左、上、右重新推；下緣（鞋底）照使用者拉的
+  function regroup() { S.edge = S.faces.length ? [null, null, null, S.edge[3]] : [null, null, null, null]; }
+
+  // 重算、重畫第一個畫面。rebuild 是 false 時只更新卡片的內容（不重建，免得正在按的按鈕消失）
+  function refresh1(rebuild) {
+    const has = !!S.src, n = S.faces.length;
+    $('pickBox').hidden = has; $('work').hidden = !has; $('row1').hidden = !has;
+    drawPick();
+    S.plan = planNow();
+    if (rebuild !== false) buildCards();
+    updateCards();
+    draw();
+    $('hint').textContent = !has ? '' : !n ? '在臉上拉一個橢圓：從髮際到下巴'
+      : [n < CFG.maxFaces ? '還有其他人：在他的臉上點一下' : '', S.plan.full && S.edge[3] == null ? '虛線框拉到鞋底，手腳都在框裡' : ''].filter(Boolean).join('；');
+    let block = '', soft = '';
+    if (S.plan) {
+      if (S.plan.per.some(p => p.out)) block = '圈不能超出照片';
+      else if (S.plan.why) block = S.plan.why === 'too_close' ? '拍得太近，換一張遠一點的照片' : '放不下每一位：少圈一位，或換一張照片';
+      else if (S.plan.smallPhoto) soft = '照片偏小，拍出來可能會糊';
+    }
+    if (has || S.flash) say('msg1', S.flash || block || soft, S.flash || block ? 'bad' : '');
+    $('next').disabled = !n || !!block;
+  }
+
+  let raf = 0;
+  function later(i) {
+    if (raf) return;
+    raf = requestAnimationFrame(() => { raf = 0; S.plan = planNow(); draw(); updateCards(i); });
+  }
+  function toPhoto(e) {
+    const r = $('photo').getBoundingClientRect();
+    return [(e.clientX - r.left) * S.W / r.width, (e.clientY - r.top) * S.H / r.height];
+  }
+  function hit(p) {
+    const u = S.W / $('photo').getBoundingClientRect().width, R = 14 * u;   // u：畫面 1 px 是原照幾 px
+    const f = S.faces[S.sel];
+    if (f && Math.hypot(p[0] - f.cx, p[1] - f.cy) > 0.5 * f.ry) {        // 圈很小時兩個把手會蓋滿整個圈，中間留給搬動
+      if (Math.hypot(p[0] - f.cx, p[1] - (f.cy - f.ry)) < R) return { i: S.sel, part: 'top' };
+      if (Math.hypot(p[0] - f.cx, p[1] - (f.cy + f.ry)) < R) return { i: S.sel, part: 'bottom' };
+    }
+    for (let i = S.faces.length - 1; i >= 0; i--) {
+      const g = S.faces[i], a = (p[0] - g.cx) / (g.ry * ASPECT), b = (p[1] - g.cy) / g.ry;
+      if (a * a + b * b <= 1) return { i: i, part: 'move' };
+    }
+    // 虛線框：四個角各拉兩邊；整條下緣都拉得動（回傳要動的那幾邊：左 0、上 1、右 2、下 3）
+    const b = S.plan && S.plan.box;
+    if (b) {
+      for (const c of [[0, 1], [2, 1], [0, 3], [2, 3]]) if (Math.hypot(p[0] - b[c[0]], p[1] - b[c[1]]) < R) return { i: -1, part: 'box', sides: c };
+      if (Math.abs(p[1] - b[3]) < R && p[0] > b[0] && p[0] < b[2]) return { i: -1, part: 'box', sides: [3] };
+    }
+    return null;
+  }
+  const CURSOR = { '0,1': 'nwse-resize', '2,3': 'nwse-resize', '2,1': 'nesw-resize', '0,3': 'nesw-resize', '3': 'ns-resize' };
+  function onHover(e) {
+    if (S.drag || !S.src || S.busy) return;
+    const h = hit(toPhoto(e));
+    $('photo').style.cursor = !h ? '' : h.part === 'box' ? CURSOR[h.sides.join()] : h.part === 'move' ? 'move' : 'ns-resize';
+  }
+  function onDown(e) {
+    if (S.busy || !S.src || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const cv = $('photo'), p = toPhoto(e), h = hit(p);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 沒有也能用 */ }
+    cv.focus({ preventScroll: true });
+    touched();
+    if (h && h.part === 'box') {
+      S.drag = { mode: 'box', sides: h.sides, p0: p, c0: [e.clientX, e.clientY], moved: false, b0: S.plan.box.slice() };
+    } else if (h) {
+      S.sel = h.i;
+      const f = S.faces[h.i];
+      S.drag = { mode: h.part, i: h.i, p0: p, f0: { cx: f.cx, cy: f.cy, ry: f.ry } };
+    } else {
+      S.drag = { mode: 'new', p0: p, c0: [e.clientX, e.clientY], moved: false, ghost: null };
+    }
+    updateCards(-1);
+    draw();
+    e.preventDefault();
+  }
+  function onMove(e) {
+    const d = S.drag;
+    if (!d) return;
+    const p = toPhoto(e), lim = minRy();
+    if (d.mode === 'new') {
+      if (!d.moved && Math.abs(e.clientY - d.c0[1]) > 16) d.moved = true;      // 直的拉超過 16 px 才算拉；不到就當成點一下
+      if (d.moved) d.ghost = { cx: (d.p0[0] + p[0]) / 2, cy: (d.p0[1] + p[1]) / 2, ry: Math.max(lim, Math.abs(p[1] - d.p0[1]) / 2) };
+      later(-1);
+      return;
+    }
+    if (d.mode === 'box') {
+      if (!d.moved && Math.hypot(e.clientX - d.c0[0], e.clientY - d.c0[1]) < 5) return;      // 沒拉動就是點一下（旁邊的人常常剛好在框的邊上）
+      d.moved = true;
+      d.sides.forEach(i => { S.edge[i] = clamp(d.b0[i] + p[i % 2] - d.p0[i % 2], 0, i % 2 ? S.H : S.W); });
+      later(-1);
+      return;
+    }
+    const f = S.faces[d.i];
+    if (!f) return;
+    if (d.mode === 'move') {
+      f.cx = clamp(d.f0.cx + p[0] - d.p0[0], 0, S.W);
+      f.cy = clamp(d.f0.cy + p[1] - d.p0[1], 0, S.H);
+    } else if (d.mode === 'top') {
+      const bottom = d.f0.cy + d.f0.ry, top = Math.min(p[1], bottom - 2 * lim);
+      f.cy = (top + bottom) / 2; f.ry = (bottom - top) / 2;
+    } else {
+      const top = d.f0.cy - d.f0.ry, bottom = Math.max(p[1], top + 2 * lim);
+      f.cy = (top + bottom) / 2; f.ry = (bottom - top) / 2;
+    }
+    later(d.i);
+  }
+  function onUp() {
+    const d = S.drag;
+    if (!d) return;
+    S.drag = null;
+    if (d.mode === 'box' && d.moved) return refresh1(false);
+    if (d.mode === 'new' || d.mode === 'box') {
+      // 用拉的：照拉的那一段；用點的：和上一個圈一樣大（還沒有圈就給一個預設的大小）
+      const f = d.moved && d.ghost ? d.ghost : { cx: d.p0[0], cy: d.p0[1], ry: S.added || Math.max(minRy(), 0.07 * Math.min(S.W, S.H)) };
+      if (S.faces.length >= CFG.maxFaces) S.flash = '最多 ' + CFG.maxFaces + ' 位';
+      else {
+        const nf = { cx: clamp(f.cx, 0, S.W), cy: clamp(f.cy, 0, S.H), ry: f.ry, step: 0, occ: false, clothes: wearNew(DEFAULT_CLOTHES), hat: true };
+        S.faces.push(nf);
+        S.sel = S.faces.length - 1;
+        S.added = nf.ry;            // 下一個用點的，就給一樣大的圈
+        regroup();
+      }
+    } else if (S.faces[d.i]) S.added = S.faces[d.i].ry;
+    sortFaces();
+    refresh1();
+  }
+  function onKey(e) {
+    const f = S.faces[S.sel];
+    if (!f || S.busy) return;
+    const u = S.W / $('photo').getBoundingClientRect().width, step = (e.shiftKey ? 10 : 1) * u;
+    if (e.key === 'ArrowLeft') f.cx = clamp(f.cx - step, 0, S.W);
+    else if (e.key === 'ArrowRight') f.cx = clamp(f.cx + step, 0, S.W);
+    else if (e.key === 'ArrowUp') f.cy = clamp(f.cy - step, 0, S.H);
+    else if (e.key === 'ArrowDown') f.cy = clamp(f.cy + step, 0, S.H);
+    else if (e.key === '+' || e.key === '=') f.ry = f.ry + step;
+    else if (e.key === '-' || e.key === '_') f.ry = Math.max(minRy(), f.ry - step);
+    else if (e.key === 'Delete' || e.key === 'Backspace') { S.faces.splice(S.sel, 1); S.sel = -1; regroup(); }
+    else return;
+    e.preventDefault();
+    touched();
+    sortFaces();
+    refresh1();
+  }
+
+  // ---------- 第二個畫面 ----------
+  function show(n) {
+    S.screen = n;
+    $('s1').hidden = n !== 1; $('s2').hidden = n !== 2;
+    clearResult();                   // 換畫面就把成品收掉：回去改了圈要重拍
+    if (n === 1) { refresh1(); layout(); }
+    else { choose(S.place, S.style); renderOpts(); }
+  }
+  // 選地點、選風格：重算擺位；這個地點放不下就換成第一個放得下的
+  function choose(place, style) {
+    S.place = place; S.style = style;
+    say('msg2', '');                                      // 上一張背景讀不到之類的話，換了就不算數
+    S.plan = planNow();
+    if (S.plan && S.plan.good.length && S.plan.good.indexOf(S.place) < 0) S.place = S.plan.good[0];
+    renderPlaces(); renderStyles(); renderPoses(); drawFrame(); refresh2();
+  }
+  // 預覽：背景上疊照片的那一塊（邊緣淡出）。背景還沒讀到時先畫照片。鐘樓坡：背景上放灰色假人和原照的頭
+  function drawFrame() {
+    const cv = $('frame'), x = cv.getContext('2d'), pl = S.plan && S.plan.fits[S.place], key = S.place + '-' + S.style, W = Bg.W / 2, H = Bg.H / 2;
+    cv.width = W; cv.height = H;
+    const sit = () => !!pl && pl.ok && pl.mode === 'sit';
+    const paint = b => {
+      x.imageSmoothingQuality = 'high';
+      x.fillStyle = '#0c1630';
+      x.fillRect(0, 0, W, H);
+      if (b && sit() && S.src) {
+        const k = Sit.sketch(b.img, pl), c = canvasOf(k.image);
+        x.drawImage(c, 0, 0, W, H);
+        c.width = c.height = 0;
+        x.save();
+        x.beginPath();
+        k.ovals.forEach(e => { x.moveTo((e[0] + e[2]) / 2, e[1] / 2); x.ellipse(e[0] / 2, e[1] / 2, e[2] / 2, e[3] / 2, 0, 0, 2 * Math.PI); });
+        x.clip();
+        x.drawImage(S.src, pl.ox / 2, pl.oy / 2, S.W * pl.s / 2, S.H * pl.s / 2);
+        x.restore();
+        return;
+      }
+      if (b) x.drawImage(b.canvas, 0, 0, W, H);
+      if (!pl || !pl.ok || sit() || !S.src) return;
+      const r = pl.region, c = document.createElement('canvas'), w = c.width = Math.max(1, Math.round((r[2] - r[0]) / 2)), h = c.height = Math.max(1, Math.round((r[3] - r[1]) / 2)), y = c.getContext('2d'), f = 14;
+      y.imageSmoothingQuality = 'high';
+      y.drawImage(S.src, (r[0] - pl.ox) / pl.s, (r[1] - pl.oy) / pl.s, (r[2] - r[0]) / pl.s, (r[3] - r[1]) / pl.s, 0, 0, w, h);
+      y.globalCompositeOperation = 'destination-in';
+      const soft = (g, n, a, b) => {
+        g.addColorStop(0, a ? 'rgba(0,0,0,0)' : '#000'); g.addColorStop(Math.min(0.5, f / n), '#000');
+        g.addColorStop(Math.max(0.5, 1 - f / n), '#000'); g.addColorStop(1, b ? 'rgba(0,0,0,0)' : '#000');
+        y.fillStyle = g; y.fillRect(0, 0, w, h);
+      };
+      soft(y.createLinearGradient(0, 0, w, 0), w, r[0] > 0, r[2] < Bg.W);
+      soft(y.createLinearGradient(0, 0, 0, h), h, r[1] > 0, r[3] < Bg.H);
+      x.drawImage(c, r[0] / 2, r[1] / 2);
+      c.width = c.height = 0;
+    };
+    paint(null);
+    bgOf(S.place, S.style).then(b => { if (S.screen === 2 && key === S.place + '-' + S.style && pl === (S.plan && S.plan.fits[S.place])) paint(b); },
+      () => { if (S.screen === 2 && !S.busy && key === S.place + '-' + S.style) say('msg2', '讀不到背景，請找工作人員', 'bad'); });
+  }
+  function clearResult() {
+    stopSend();                      // 成品換了或收掉：傳到一半的不等了（雲端那份 30 分鐘後清掉）
+    dropErase();
+    if (S.url) URL.revokeObjectURL(S.url);
+    S.url = ''; S.blob = S.fin = null;
+    if ($('result')) $('result').remove();
+    $('frame').hidden = false;
+    $('save').removeAttribute('href');
+    $('note2').textContent = '';
+    S.tips = [];
+  }
+  // 一排單選的按鈕：第一次建，之後只改狀態（不重建，焦點才留在按的那一顆）
+  function radios(box, ids, build, mark) {
+    if (box.children.length !== ids.length) {
+      box.textContent = '';
+      ids.forEach(id => box.appendChild(build(id)));
+    }
+    ids.forEach((id, i) => mark(box.children[i], id));
+  }
+  function renderPlaces() {
+    const thumbs = window.PHOTO_BG_THUMBS || {};
+    radios($('places'), CFG.places, id => {
+      const b = el('button', { type: 'button', role: 'radio' }, [el('img', { alt: '' }), PLACE[id]]);
+      b.addEventListener('click', () => { if (!S.busy) choose(id, S.style); });
+      return b;
+    }, (b, id) => {
+      const t = thumbs[id + '-' + S.style], im = b.querySelector('img'), src = typeof t === 'string' ? 'data:image/jpeg;base64,' + t : '', fit = !!(S.plan && S.plan.fits[id].ok);
+      im.hidden = !src;
+      if (src && im.getAttribute('src') !== src) im.src = src;
+      b.setAttribute('aria-checked', String(id === S.place));
+      b.disabled = !fit;
+      b.title = fit ? '' : S.faces.length <= Bg.PEOPLE[id] ? '這張照片放不下' : Bg.PEOPLE[id] === 1 ? '只能一個人拍' : '最多 ' + Bg.PEOPLE[id] + ' 位';
+    });
+  }
+  // 鐘樓坡的坐法：臉被擋到的照片會連手一起放上去，只能面向鏡頭
+  function renderPoses() {
+    const pl = S.plan && S.plan.fits[Sit.PLACE], now = pl && pl.ok ? pl.pose : S.pose, only = !!(pl && pl.arms);
+    radios($('poses'), Object.keys(POSE), id => {
+      const b = el('button', { type: 'button', role: 'radio' }, POSE[id]);
+      b.addEventListener('click', () => { if (!S.busy) { S.pose = id; choose(S.place, S.style); } });
+      return b;
+    }, (b, id) => {
+      b.setAttribute('aria-checked', String(id === now));
+      b.disabled = only && id !== now;
+      b.title = b.disabled ? '臉被擋到，只能面向鏡頭' : '';
+    });
+  }
+  function renderStyles() {
+    radios($('styles'), CFG.styles, id => {
+      const b = el('button', { type: 'button', role: 'radio' }, STYLE[id].zh);
+      b.addEventListener('click', () => { if (!S.busy) choose(S.place, id); });
+      return b;
+    }, (b, id) => b.setAttribute('aria-checked', String(id === S.style)));
+    const cl = $('clothes');
+    cl.textContent = '';
+    if (STYLE[S.style].clothes) S.faces.forEach((f, i) => cl.appendChild(wearRow(f, '第 ' + (i + 1) + ' 位')));
+  }
+  // 中世紀的衣服：選了一套，先給別人還沒用的顏色
+  function wearNew(base) { return Prompts.freeColor(base, S.faces.map(x => x.clothes)); }
+  // 一個人的衣服：選哪一套（選單）、哪一種顏色（色點，大的一半是主要那塊布；顏色的名稱在提示裡）、戴不戴頭飾（是哪一種在提示裡）
+  function wearRow(f, who) {
+    const sel = el('select', { 'aria-label': who + '的衣服' }, Prompts.CLOTHES_MENU.map(g => el('optgroup', { label: g.zh }, g.keys.map(k => el('option', { value: k }, Prompts.CLOTHES[k].zh)))));
+    const dots = el('div', { class: 'dots', role: 'radiogroup', 'aria-label': who + '的顏色' });
+    const hat = el('input', { type: 'checkbox', 'aria-label': who + '戴頭飾', autocomplete: 'off' }), head = el('label', {}, [hat, '頭飾']);
+    hat.checked = !!f.hat;
+    hat.addEventListener('change', () => { f.hat = hat.checked; S.plan = planNow(); drawFrame(); });
+    const draw = () => radios(dots, [0, 1, 2], i => {
+      const b = el('button', { type: 'button', role: 'radio' });
+      b.addEventListener('click', () => { f.clothes = Prompts.colorsOf(sel.value)[i].key; draw(); });
+      return b;
+    }, (b, i) => {
+      const c = Prompts.colorsOf(sel.value)[i];
+      b.title = c.zh;
+      b.setAttribute('aria-label', c.zh);
+      b.setAttribute('aria-checked', String(c.key === f.clothes));
+      b.style.backgroundImage = 'linear-gradient(120deg, ' + c.dot[0] + ' 62%, ' + (c.dot[1] || c.dot[0]) + ' 62%)';
+    });
+    const pick = () => { draw(); head.title = Prompts.HEADWEAR[sel.value].zh + '（照片裡戴著帽子就別勾）'; };
+    sel.value = Prompts.baseOf(f.clothes);
+    sel.addEventListener('change', () => { f.clothes = wearNew(sel.value); pick(); });
+    pick();
+    return el('div', { class: 'wear' }, [el('div', { class: 'top' }, [who, dots, head]), sel]);
+  }
+  // 美顏、膚色校正（真實、中世紀才有；預設不勾）
+  function renderOpts() {
+    $('beauty').checked = !!S.beauty;
+    $('skin').checked = !!S.skin;
+    $('skinMode').hidden = !S.skin;
+    $('skinMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === (S.skin || S.skinPick))));
+  }
+  function refresh2() {
+    const wipe = !!E.tok, done = !!S.url && !S.busy && !wipe, pick = !S.busy && !S.url;
+    $('shoot').hidden = !pick; $('back').hidden = S.busy || wipe; $('cancel').hidden = !S.busy;
+    $('save').hidden = !done; $('more').hidden = !done; $('pick3').hidden = !done;
+    $('erase').hidden = !done || !S.fin; $('tools').hidden = !wipe;
+    $('undo').disabled = !E.strokes.length || E.saving; $('erased').disabled = E.saving;
+    $('brush').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.size === E.size)));
+    $('send').hidden = !done || !phoneOk() || O.mode === 'wait' || O.mode === 'qr';
+    $('send').textContent = O.mode === 'sent' ? '改用 QR code' : '傳到手機';
+    $('shoot').disabled = !(S.plan && S.plan.fits[S.place] && S.plan.fits[S.place].ok);
+    $('places').hidden = !pick || CFG.places.length < 2;
+    $('styles').hidden = !pick || CFG.styles.length < 2;
+    $('poses').hidden = !pick || S.place !== Sit.PLACE;
+    $('clothes').hidden = !pick || !STYLE[S.style].clothes;
+    $('opts').hidden = !pick || !STYLE[S.style].paste;
+    $('print').classList.toggle('wait', S.busy);
+  }
+
+  function setPhase(p) {
+    S.phase = p; S.pt = performance.now();
+    if (p && !S.timer) S.timer = setInterval(tick, 1000);      // 等待時畫面一秒只動一次
+    if (!p && S.timer) { clearInterval(S.timer); S.timer = 0; }
+    tick();
+  }
+  function tick() {
+    if (S.phase) say('msg2', PHASE[S.phase] + '… ' + Math.round((performance.now() - S.pt) / 1000) + ' 秒', 'wait');
+  }
+  function onStep(info) {
+    if (!S.busy || info.phase !== 'start') return;
+    if (info.node === 'shoot') setPhase(info.attempt ? 'retake' : 'develop');
+    else if ((info.node === 'review' || Graph.CHECK_NODES.indexOf(info.node) >= 0) && S.phase !== 'check') setPhase('check');
+  }
+
+  // ---------- 產圖（OpenAI） ----------
+  /* 請求的內容自己組（multipart/form-data），不用 FormData：
+     瀏覽器的 FormData 會把文字欄位裡的換行改成 CRLF，提示詞就和 Python 工具（tools/v8-run.py）送的不一樣。 */
+  function multipart(fields, files) {
+    const b = '----photographer' + Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join('');
+    const parts = [];
+    fields.forEach(f => parts.push('--' + b + '\r\nContent-Disposition: form-data; name="' + f[0] + '"\r\n\r\n', String(f[1]), '\r\n'));
+    files.forEach(f => parts.push('--' + b + '\r\nContent-Disposition: form-data; name="' + f[0] + '"; filename="' + f[2] + '"\r\nContent-Type: ' + f[1].type + '\r\n\r\n', f[1], '\r\n'));
+    parts.push('--' + b + '--\r\n');
+    return { body: new Blob(parts), type: 'multipart/form-data; boundary=' + b };
+  }
+  const TAKE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const takeId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), v => TAKE_CHARS[v & 63]).join('');
+  const sleepMs = ms => new Promise(res => setTimeout(res, ms));
+  // 帶票的請求沒收到回應（手機切到別的 App、換網路）：函式可能還在做，或做好了留著。回去問，回 { r, text }（拿到了）或 null（沒有、等不到、取消了）。
+  // 202：還在做，再等；404：沒有這一張（請求沒送到，或沒拍成），連兩次就不等；連不上或函式出錯：連三次就不等；其他（票不能用了）：不等
+  async function shotAgain(relay, take, t0, job) {
+    let none = 0, down = 0;
+    for (;;) {
+      await sleepMs(CFG.againEveryMs);
+      if (job.cancelled()) return null;
+      const ctrl = S.abort = new AbortController(), timer = setTimeout(() => ctrl.abort(), CFG.againEveryMs * 15);
+      let r = null, text = '';
+      try {
+        r = await fetch(relay.url + '?a=again', { method: 'POST', headers: Object.assign({ 'x-take': take }, relay.head), signal: ctrl.signal, cache: 'no-store' });
+        if (r.status === 200) text = await r.text();
+      } catch (e) {
+        r = null;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (job.cancelled()) return null;
+      const st = r ? r.status : 0;
+      if (st === 200) return { r: r, text: text };
+      if (st === 202) none = down = 0;
+      else if (st === 404) { down = 0; if (++none >= 2) return null; }
+      else if (!st || st >= 500) { none = 0; if (++down >= 3) return null; }
+      else return null;
+      if (Date.now() - t0 > CFG.againUntilMs) return null;
+    }
+  }
+  // 函式留著的那一份用不到了：請它刪掉。沒收到的（斷線、取消）晚一點再說一次
+  function shotForget(relay, take, twice) {
+    const go = () => { fetch(relay.url + '?a=forget', { method: 'POST', headers: Object.assign({ 'x-take': take }, relay.head), cache: 'no-store', keepalive: true }).catch(() => {}); };
+    go();
+    if (twice) setTimeout(go, CFG.forgetAgainMs);
+  }
+  // 送一次。relay 是 relayOf() 給的（null＝直接連 OpenAI）。回 { ok: false, via, kind, status, code } 或 { ok: true, via, j（回應的內容）, token（那一張的憑證，直接連的沒有）}
+  async function sendShot(job, attempt, mp, relay) {
+    const via = relay ? relay.via : 'direct', byTicket = via === 'ticket';
+    const fail = (kind, status, code) => ({ ok: false, via: via, kind: kind, status: status || 0, code: code || '' });
+    const take = byTicket ? takeId() : '';                    // 這一次請求的代號：斷線了憑它回去拿
+    const head = relay ? Object.assign({ 'Content-Type': mp.type }, relay.head) : { Authorization: 'Bearer ' + K.oai, 'Content-Type': mp.type };
+    if (take) head['x-take'] = take;
+    if (byTicket && attempt > 0 && job.tokens[0]) head['x-retake'] = job.tokens[0];      // 自動重拍：帶第 1 次的憑證，不佔票的張數
+    const ctrl = S.abort = new AbortController(), timer = setTimeout(() => ctrl.abort(), CFG.shootTimeoutMs), t0 = Date.now();
+    let r = null, text = '', lost = '';
+    try {
+      r = await fetch(relay ? relay.url + '/openai/v1/images/edits' : API + '/images/edits', { method: 'POST', headers: head, body: mp.body, signal: ctrl.signal, cache: 'no-store' });
+      text = await r.text();
+    } catch (e) {
+      lost = e && e.name === 'AbortError' ? 'timeout' : 'network';
+    } finally {
+      clearTimeout(timer);
+    }
+    if (take) {
+      if (lost && !job.cancelled()) { const back = await shotAgain(relay, take, t0, job); if (back) { r = back.r; text = back.text; lost = ''; } }
+      shotForget(relay, take, !!lost);
+    }
+    if (lost) return fail(lost);
+    let j = null;
+    try { j = JSON.parse(text); } catch (e) { /* 不是 JSON */ }
+    if (!r.ok) {
+      if (relay && j && typeof j.error === 'string') return fail('http', r.status, 'relay_' + codeOf(j.error));      // 函式自己擋下的：{ error: 代碼 }；OpenAI 的錯誤是 { error: { … } }
+      const er = j && j.error ? j.error : {};
+      const safety = /moderation|safety/i.test((er.code || '') + ' ' + (er.type || '') + ' ' + (er.message || ''));
+      return fail('http', r.status, safety ? 'moderation_blocked' : codeOf(er.code || er.type));
+    }
+    // 這張票還剩幾張：函式照實回（x-left）；斷線後拿回來的那一份沒有這個數字，自己減一張（重拍不佔張數）
+    if (byTicket) { const n = parseInt(r.headers.get('x-left'), 10); if (n >= 0) TK.left = n; else if (TK.left > 0 && !head['x-retake']) TK.left--; }
+    return { ok: true, via: via, j: j, token: relay ? String(r.headers.get('x-shot') || '') : '' };
+  }
+  // 一次只送一個請求；失敗不自動重送。回傳的格式是流程圖要的（photo-graph.js 的 shoot）；經函式拍成的多一個 token（那一張的憑證）。
+  async function openaiShoot(job, attempt, prompt) {
+    const X = job.x;
+    // 第 1 張是擺好的照片，第 2 張是空的背景，後面是每張臉的特寫（由左到右）；鐘樓坡是合成圖、整個人、特寫、空的背景。中世紀最後再接每套衣服一張
+    const files = X.blobs.concat(job.outfitPics || []).map((b, i) => ['image[]', b, 'image-' + (i + 1) + (b.type === 'image/jpeg' ? '.jpg' : '.png')]);
+    const mp = multipart([['model', CFG.model], ['prompt', prompt], ['size', X.size[0] + 'x' + X.size[1]], ['quality', CFG.quality], ['output_format', 'png']], files);
+    let got = await sendShot(job, attempt, mp, relayOf());
+    // 函式不能產圖（舊版沒有這一段，或還沒放 OpenAI 的金鑰），而這台電腦有金鑰：改成直接連，之後也是。這兩種都是函式自己擋下的、沒送到 OpenAI，再送一次不會重複算錢
+    if (!got.ok && got.via === 'relay' && K.oai && (got.code === 'relay_openai_config' || (got.status === 404 && got.code === 'relay_action'))) {
+      K.noRelay = true;
+      got = await sendShot(job, attempt, mp, null);
+    }
+    job.via = got.via;
+    if (!got.ok) return { ok: false, kind: got.kind, status: got.status, code: got.code };
+    bump();                                                   // 有回 200 就算拍了一張
+    const j = got.j, b64 = j && j.data && j.data[0] && j.data[0].b64_json;
+    if (!b64) return { ok: false, kind: 'empty', status: 200, code: '' };
+    let shot;
+    try { shot = await decodeB64(b64, 'image/png'); } catch (e) { return { ok: false, kind: 'decode', status: 200, code: '' }; }
+    if (shot.w !== X.size[0] || shot.h !== X.size[1]) return { ok: false, kind: 'size', status: 200, code: '' };   // 尺寸不對就貼不回去
+    if (got.token) job.tokens[attempt] = got.token;
+    const u = j.usage || {}, d = u.input_tokens_details || {};
+    return { ok: true, shot: shot, token: got.token,
+      usage: { input: u.input_tokens || 0, output: u.output_tokens || 0, text: d.text_tokens || 0, image: d.image_tokens || 0 } };
+  }
+  async function demoShoot(job, attempt) {
+    const X = job.x, info = { attempt: attempt, style: job.style, place: job.place, sample: X.sample, crop: X.pl.vbox, region: X.pl.region, size: X.size, bg: X.bg, sit: X.pl.mode === 'sit', head: X.pl.heads1[0], heads: X.pl.heads1 };
+    return { ok: true, shot: await DEMO.film(X.image1, info, { canvasOf: canvasOf, pixelsOf: pixelsOf }), usage: null };
+  }
+
+  // ---------- 換回背景、縮頭、貼回臉、裁出給檢查員看的圖（本機） ----------
+  function faceNumbers(nt, al, hd) {
+    const o = { pasted: !!nt.pasted, why: nt.why || '' };
+    if (al) {
+      o.found = !!al.ok; o.ncc = r4(al.ncc); o.s = r4(al.s); o.margin = r4(al.margin);
+      if (al.c1 && al.c2) { o.dx = r4(al.c2[0] - al.c1[0]); o.dy = r4(al.c2[1] - al.c1[1]); }
+      if (al.wide) o.wide = true;                // 原位附近找不到或不夠像，整張再找到的
+      if (al.first) o.first = { why: al.first.why, ncc: r4(al.first.ncc) };
+      if (al.byGroup) o.group = true;            // 自己差一點，靠其他人的位置對上的
+    }
+    if (nt.relight) o.relight = nt.relight;      // 套上的明暗、美顏、膚色校正：只有數字與代碼
+    if (nt.beauty) o.beauty = nt.beauty;
+    if (nt.skin) o.skin = nt.skin;
+    if (nt.gain) { o.gain = [].concat(nt.gain).map(r4); o.lum = r4(nt.lum); o.rg = r4(nt.rg); o.bg = r4(nt.bg); }
+    if (nt.fade && nt.fade.length) o.fade = nt.fade.slice();
+    ['soft', 'spill', 'need', 'light'].forEach(k => { if (nt[k] !== undefined) o[k] = r4(nt[k]); });   // 收尾：亮部收多少、清掉幾個像素、陰影還差多少、重打光幾成
+    if (hd) o.head = { ok: !!hd.ok, r: r4(hd.r), ncc: r4(hd.ncc), done: !!hd.done };                  // 模型把頭畫大幾倍、有沒有縮回來
+    return o;
+  }
+  const FACES = new WeakMap();           // 換好背景的成品 → 每張臉的橢圓（塗掉時不能塗）
+  async function fit(job, shot) {
+    const X = job.x, P = X.P, heads1 = X.pl.heads1, opt = { cancelled: job.cancelled }, t0 = performance.now();
+    const r = await Core.runAsync((X.pl.mode === 'sit' ? Sit : Bg).finish({ style: job.style, bg: X.bg, image1: X.image1, shot: shot, bright: P.bright, pl: X.pl, occluded: X.occluded, beauty: !!job.beauty, skin: job.skin || '' }), opt);
+    X.backs.push(Object.assign({ ms: Math.round(performance.now() - t0) }, r.info));
+    FACES.set(r.image, Bg.ovals(heads1, r.aligns, X.occluded));
+    // 檢查員看的是還沒套舊底片色調的（r.plain）；交付的是 r.image
+    const a = await Core.runAsync(Bg.around(X.image1, r.plain, X.bg, X.pl, r.info.moved), opt), v = await Core.runAsync(Core.views(X.image1, r.plain, P.closeups, heads1, r.aligns), opt);
+    const imgs = { result: await jpegB64(r.plain) };
+    for (const k of ['sent', 'people', 'empty']) imgs[k] = await jpegB64(a[k]);
+    for (let k = 1; k <= heads1.length; k++) imgs['face:' + k] = await jpegB64(v.imgs['face:' + k]);
+    if (job.zoom && !DEMO && canAsk()) {                   // 放大檢查的圖：有地方可以問才切
+      const t1 = performance.now(), c = await Core.runAsync(Bg.closer(X.image1, r.plain, X.bg, X.pl, r.aligns, r.info.moved, Prompts.anyHat(job.clothes)), opt);
+      for (const k of Object.keys(c)) imgs[k] = await jpegB64(c[k]);
+      X.backs[X.backs.length - 1].zoomMs = Math.round(performance.now() - t1);
+    }
+    return { result: r.image, faces: r.notes.map((nt, k) => faceNumbers(nt, r.aligns[k], r.heads[k])), imgs: imgs };
+  }
+
+  const G = Graph.create({
+    lib: Lib, prompts: Prompts,
+    shoot: DEMO ? demoShoot : openaiShoot,
+    fit: fit,
+    antKey: () => K.ant,
+    // 檢查員走哪裡：有票 → 函式（不帶通行碼，憑那一張的 x-shot）；有函式的網址與通行碼 → 函式。
+    // 函式不能產圖、改成直接連了，而這台電腦有 Anthropic 的金鑰：用金鑰（直接連的沒有憑證，新版的函式不轉）
+    antRelay: () => (TK ? { url: TK.url, pass: '' } : K.drop && K.pass && !(K.noRelay && K.ant) ? { url: K.drop, pass: K.pass } : null),
+    onStep: onStep,
+    check: DEMO ? DEMO.check : undefined
+  });
+
+  // ---------- 拍照 ----------
+  function signature() {
+    return JSON.stringify([S.place, S.style, S.place === Sit.PLACE ? S.pose : '', anyHat(), S.edge, S.faces.map(f => [f.cx, f.cy, f.ry, f.step, f.occ])]);
+  }
+  function cancelRun() {
+    if (!S.busy) return;
+    S.runId++;                       // 舊的那一次回來時對不上號，結果直接丟掉
+    if (S.abort) S.abort.abort();
+    S.busy = false;
+    wake(false);
+    setPhase('');
+    say('msg2', '');
+    showTips();                      // 「先不要離開這個畫面」收掉
+    refresh2();
+  }
+  function errorText(er) {
+    er = er || {};
+    if (er.kind === 'http') {
+      if (/^relay_/.test(er.code)) return fnText(er.code.slice(6));          // 函式自己擋下的
+      if (er.status === 429) return /quota|billing|spend/i.test(er.code) ? '底片用完了，跟工作人員說一聲' : '前面有人在拍，等一下再按';
+      if (er.status === 401 || er.status === 403) return '金鑰有問題，請找工作人員';
+      if (er.status === 400 && er.code === 'moderation_blocked') return '這張拍不出來，換一張照片試試';
+      if (er.status >= 500) return '攝影棚暫時有狀況，等一下再按';
+    }
+    if (er.kind === 'network') return '連不上攝影棚，等一下再按';
+    if (er.kind === 'timeout') return '等太久沒有回應，等一下再按';
+    return '沒拍成，再按一次';
+  }
+  // 頁面自己出錯時記哪一種：只收這幾個固定的代碼與錯誤的類別名稱，不收瀏覽器的原文
+  const PAGE_WHY = ['face outside', 'no heads', 'head', 'gains', 'crop', 'win', 'size', 'box', 'place'];
+  function whyOf(e) {
+    if (!e) return '';
+    if (e.name === 'RangeError') return PAGE_WHY.indexOf(e.message) >= 0 ? e.message : /alloc|length/i.test(String(e.message)) ? 'memory' : 'other';
+    return e.message === 'bg' ? 'bg' : /^[A-Za-z]{1,40}$/.test(String(e.name)) ? String(e.name) : '';
+  }
+  // 「複製結果」的內容：只有數字、代碼與狀態；沒有照片、金鑰、檔名、檢查員寫的理由，也沒有花費（只留用量）
+  function recordOf(job, out, ms) {
+    const st = out.state, X = job.x, note = X.P.note, pl = X.pl;
+    return {
+      page: VERSION, core: Core.VERSION, bg: Bg.VERSION, sit: Sit.VERSION, graph: Graph.VERSION, prompts: Prompts.VERSION, demo: !!DEMO,
+      model: DEMO ? '' : CFG.model, quality: DEMO ? '' : CFG.quality, via: (!DEMO && job.via) || '',     // via：這一張走哪裡（ticket｜relay｜direct）
+      runner: out.runner, place: job.place, style: job.style, n: job.n, clothes: job.clothes || [], outfits: { pics: (job.outfits || []).length, byText: job.byText || '' },
+      options: { relight: !!STYLE[job.style].paste, beauty: !!job.beauty, skin: job.skin || '', zoom: !!job.zoom },
+      from: X.from, photo: note.photoSize, size: X.size,
+      put: { mode: pl.mode, pose: pl.pose || '', arms: !!pl.arms, s: r4(pl.s), headPx: r4(pl.headPx), region: pl.region, box: pl.box.map(Math.round), hand: X.hand, edges: pl.edges, warnings: pl.warnings.map(w => w.code) },
+      levels: note.levels.map(r4), gainsAuto: note.gainsAuto.map(r4), gains: note.gains.map(r4), levelsAfter: note.levelsAfter.map(r4),
+      warnings: note.warnings, occluded: X.occluded,
+      ms: { prep: X.prepMs, total: ms },
+      delivered: st.delivered, verdict: st.verdict, shown: st.shown, hints: st.hints, checked: st.checked, expected: st.expected,
+      error: st.error ? { node: st.error.node, attempt: st.error.attempt, kind: st.error.kind, status: st.error.status, code: codeOf(st.error.code) } : null,
+      attempts: st.attempts.map((a, i) => a ? {
+        fixes: a.fixes || [], shootMs: Math.round(a.shootMs || 0), usage: a.usage || null, faces: a.faces || [],
+        score: a.score == null ? null : a.score, confirmed: a.confirmed || [], unreviewed: a.unreviewed || [], fitError: !!a.fitError, back: X.backs[i] || null
+      } : null),
+      checks: st.checks.map(c => ({
+        checker: c.checker, attempt: c.attempt, ok: !!c.ok, skipped: !!c.skipped, why: c.why || '', status: c.status || 0, model: c.model || '',
+        ms: Math.round(c.ms || 0), usage: c.usage || null, fallback: !!c.fallback,
+        score: c.answer ? c.answer.score : null,
+        issues: c.answer ? c.answer.issues.map(i => ({ code: i.code, person: i.person, serious: !!i.serious })) : []
+      }))
+    };
+  }
+  // 交付的檔：畫面上的那張、「下載」和「傳到手機」都是這一個
+  function deliver(blob) {
+    if (S.url) URL.revokeObjectURL(S.url);
+    S.blob = blob;
+    S.url = URL.createObjectURL(blob);
+    if (!$('result')) $('print').appendChild(el('img', { id: 'result', alt: '拍好的照片' }));  // 成品出來才放進頁面
+    $('result').src = $('save').href = S.url;
+  }
+  async function showResult(img, st, job) {
+    deliver(await blobOf(img, 'image/jpeg', CFG.saveQuality));
+    S.fin = FACES.has(img) ? { img: img, place: job.place, style: job.style, faces: FACES.get(img) } : null;
+    $('frame').hidden = true;
+    const notes = S.tips = [], names = [], wipe = [];
+    st.shown.concat(S.fin ? st.hints : []).forEach(f => {             // hints：說小但塗得掉的
+      const z = Prompts.ISSUES[f.code] || '其他', can = !!S.fin && Graph.ERASABLE.indexOf(f.code) >= 0, list = can ? wipe : names;
+      const t = (can && job.n > 1 && f.person ? '第 ' + f.person + ' 位' : '') + z;          // 要自己找來塗的才寫第幾位
+      if (list.indexOf(t) < 0) list.push(t);
+    });
+    if (names.length) notes.push({ text: '這張可能有問題：' + names.join('、') });
+    if (wipe.length) notes.push({ text: wipe.join('、') + '，可以塗掉', wipe: true });
+    const a = st.attempts[st.delivered] || {}, drawn = (a.faces || []).map((f, i) => (f.pasted ? 0 : i + 1)).filter(Boolean);
+    if (STYLE[job.style].paste && drawn.length) notes.push({ text: (job.n > 1 ? '第 ' + drawn.join('、') + ' 位的' : '') + '臉是畫的，不是原照' });
+    showTips();
+    say('msg2', '');
+  }
+  // 成品旁邊的提醒。已經塗過就不再說「可以塗掉」
+  function showTips() { $('note2').textContent = S.tips.filter(t => !(t.wipe && E.strokes.length)).map(t => t.text).join('　'); }
+
+  async function shootNow() {
+    if (S.busy || !S.src || !S.faces.length) return;
+    if (GATE.code) { say('msg2', GATE.text, 'bad'); return; }
+    if (!DEMO && !relayOf() && !K.oai) { say('msg2', '讀不到金鑰檔，請找工作人員', 'bad'); return; }
+    if (TK && TK.left === 0) { say('msg2', FN_TEXT.ticket_used, 'bad'); return; }      // 這張票拍完了：不用送出去才知道
+    const id = ++S.runId, cancelled = () => S.runId !== id, t0 = performance.now();
+    S.busy = true;
+    clearResult();
+    if (TK) $('note2').textContent = '先不要離開這個畫面';      // 手機切到別的 App，連線會斷
+    wake(true);
+    refresh2();
+    setPhase('prep');
+    try {
+      const faces = S.faces.slice(), sig = signature();
+      let X = S.prep && S.prep.sig === sig ? S.prep : null;
+      if (!X) {
+        S.prep = null;
+        // 工作單：這一刻的照片、臉的位置、倍數、地點與風格凍結成一份；之後的回應只和它配對
+        const plan = planNow(), pl = plan.fits[S.place], size = [Bg.W, Bg.H];
+        if (!pl || !pl.ok) throw new RangeError('place');
+        if (!pl.heads1.every(h => ellipseIn(h, size))) throw new RangeError('face outside');
+        const bg = await bgOf(S.place, S.style);
+        const P = await Core.runAsync(Bg.prep(pixelsOf(S.src), plan.heads, plan.gains), { cancelled: cancelled });
+        const how = pl.mode === 'sit' ? Sit : Bg, image1 = await Core.runAsync(how.compose(P.bright, bg.img, pl), { cancelled: cancelled });
+        X = { sig: sig, P: P, pl: pl, frame: how.frameOf(pl), bg: bg.img, image1: image1, size: size, order: P.note.order, occluded: P.note.order.map(i => !!faces[i].occ), hand: plan.hand,
+          blobs: [await blobOf(image1, 'image/png')], imgs: {}, prepMs: 0, sample: !!S.isSample,
+          from: S.isSample ? 'sample' : S.from };
+        if (how === Sit) {                        // 鐘樓坡：身體要重畫，多送一張原照裡的整個人；空的背景放最後
+          const who = await Core.runAsync(Sit.person(P.bright, pl), { cancelled: cancelled });
+          X.blobs.push(await blobOf(who, 'image/png'));
+          X.imgs.body = await jpegB64(who);
+        } else X.blobs.push(bg.blob);
+        for (const c of P.closeups) X.blobs.push(await blobOf(c, 'image/png'));
+        if (how === Sit) X.blobs.push(bg.blob);
+        for (let k = 0; k < P.closeups.length; k++) X.imgs['closeup:' + (k + 1)] = await jpegB64(P.closeups[k]);
+        X.prepMs = Math.round(performance.now() - t0);
+        if (cancelled()) return;
+        S.prep = X;
+      }
+      X.backs = [];                              // 每次嘗試換回背景時的數字（複製結果用）
+      const job = { style: S.style, n: faces.length, place: S.place, frame: X.frame, zoom: S.zoom, imgs: X.imgs, cancelled: cancelled, x: X, tokens: [], via: '' };   // tokens：每一次產圖的憑證；via：走哪裡
+      if (STYLE[S.style].clothes) { job.clothes = X.order.map(i => Prompts.wearKey(faces[i].clothes || DEFAULT_CLOTHES, faces[i].hat)); await addOutfits(job); }
+      if (STYLE[S.style].paste) {                // 動畫不貼臉，這兩樣都不用
+        job.beauty = !!S.beauty;
+        if (S.skin) job.skin = S.skin;
+      }
+      const out = await G.run(job);
+      if (cancelled()) return;
+      const st = out.state;
+      S.rec = recordOf(job, out, Math.round(performance.now() - t0));
+      S.notes = st.checks.map(c => ({ checker: c.checker, attempt: c.attempt, summary: c.answer ? c.answer.summary : '', notes: c.answer ? c.answer.issues.map(i => i.note) : [] }));
+      S.heavy = out.heavy.map(h => (h ? { shot: h.shot, result: h.result } : null));
+      S.sent = X.image1;
+      S.view = Math.max(0, st.delivered);
+      if (st.delivered >= 0 && out.heavy[st.delivered]) await showResult(out.heavy[st.delivered].result, st, job);
+      else say('msg2', errorText(st.error), 'bad');
+    } catch (e) {
+      if (!cancelled()) {
+        const range = !!e && e.name === 'RangeError';
+        S.rec = { page: VERSION, demo: !!DEMO, error: { node: 'page', kind: range ? 'range' : 'error', why: whyOf(e) } };
+        say('msg2', range && e.message === 'face outside' ? '放不下每一位：少圈一位，或換一張照片' : e && e.message === 'bg' ? '讀不到背景，請找工作人員' : '沒拍成，再按一次', 'bad');
+      }
+    } finally {
+      if (!cancelled()) {
+        S.busy = false;
+        wake(false);
+        setPhase('');
+        if (!S.url) showTips();          // 沒拍成：「先不要離開這個畫面」收掉
+        refresh2();
+        renderOrg();
+      }
+    }
+  }
+
+  // ---------- 塗掉多出來的東西 ----------
+  // 在成品上塗，塗到的地方換回標準背景（計算在 photo-bg.js 的 eraser）。按「好了」才把塗完的存成新的檔，取代原本的成品；再按一次「塗掉」可以接著塗、復原之前的。
+  const BRUSH = { thin: 2.5, wide: 10 };   // 筆的半徑（畫面上的 px，圖縮得多小都一樣好瞄；公司的視窗裡細的約 5 個成品 px：帽子邊上多的一截只有 7×14）
+  const ZOOM = 3;                          // 放大鏡：成品的 1 px 放大成幾 px
+  const E = { tok: null, tool: null, data: null, strokes: [], rev: 0, saved: 0, size: 'thin', cur: null, at: null, saving: false };   // tok：這一次塗的記號（收掉就作廢）；rev、saved：改過幾次、存檔時是第幾次
+  function closePad() {
+    E.tok = E.cur = E.at = null; E.saving = false;
+    if ($('pad')) $('pad').remove();
+    $('ring').hidden = $('loupe').hidden = true;
+  }
+  function dropErase() {
+    closePad();
+    E.tool = E.data = null; E.strokes = []; E.rev = E.saved = 0;
+  }
+  async function startErase() {
+    if (!S.url || !S.fin || S.busy || E.tok) return;
+    const tok = E.tok = {}, gone = () => E.tok !== tok, f = S.fin;
+    stopSend();
+    say('msg2', '準備中…', 'wait');
+    refresh2();
+    try {
+      if (!E.tool) {
+        const b = await bgOf(f.place, f.style), opt = { cancelled: gone };
+        if (gone()) return;
+        const tool = await Core.runAsync(Bg.eraser(f.img, f.style === 'vintage' ? await Core.runAsync(Bg.filmLook(b.img, 1), opt) : b.img, f.faces), opt);
+        if (gone()) return;
+        E.tool = tool;
+        E.data = new ImageData(new Uint8ClampedArray(tool.image.d.buffer), tool.image.w, tool.image.h);      // 和 tool.image 是同一塊記憶體
+      }
+    } catch (e) {
+      if (gone()) return;
+      closePad();
+      say('msg2', '讀不到背景，請找工作人員', 'bad');
+      refresh2();
+      return;
+    }
+    const c = el('canvas', { id: 'pad', tabindex: '0', 'aria-label': '成品。塗到的地方換回背景；方向鍵移動、空白鍵塗、Ctrl+Z 復原' });
+    c.width = Bg.W; c.height = Bg.H;
+    c.getContext('2d').putImageData(E.data, 0, 0);
+    c.addEventListener('pointerdown', padDown);
+    c.addEventListener('pointermove', padMove);
+    c.addEventListener('pointerup', padUp);
+    c.addEventListener('pointercancel', padUp);
+    c.addEventListener('pointerleave', () => { if (!E.cur) aim(null); });         // 手指離開螢幕也會觸發
+    c.addEventListener('keydown', padKey);
+    $('result').hidden = true;
+    $('print').insertBefore(c, $('ring'));
+    c.focus({ preventScroll: true });
+    say('msg2', '塗在多出來的東西上');
+    refresh2();
+  }
+  // 成品在畫布裡的縮放與留白（object-fit: contain，圖的兩邊或上下可能留白）
+  function padFit() {
+    const r = $('pad').getBoundingClientRect(), k = Math.min(r.width / Bg.W, r.height / Bg.H);
+    return { k: k, x: r.left + (r.width - Bg.W * k) / 2, y: r.top + (r.height - Bg.H * k) / 2 };
+  }
+  // 筆的圈和放大鏡移到成品的 p；null 就收起來
+  function aim(p) {
+    $('ring').hidden = $('loupe').hidden = !p;
+    if (!p) return;
+    p = E.at = [clamp(p[0], 0, Bg.W), clamp(p[1], 0, Bg.H)];                     // 拉出圖外時停在邊上
+    const f = padFit(), b = $('print').getBoundingClientRect(), R = BRUSH[E.size], ring = $('ring').style, lp = $('loupe'), L = lp.width;
+    ring.width = ring.height = 2 * R + 'px';
+    ring.transform = 'translate(' + (f.x - b.left + p[0] * f.k - R) + 'px, ' + (f.y - b.top + p[1] * f.k - R) + 'px)';
+    lp.style[p[0] < Bg.W / 2 ? 'right' : 'left'] = '16px';                       // 放在筆的另一邊，不擋住
+    lp.style[p[0] < Bg.W / 2 ? 'left' : 'right'] = 'auto';
+    const z = Math.min(ZOOM, 0.4 * L * f.k / R), n = L / z, x = lp.getContext('2d');   // 圖縮得很小時筆相對很粗：少放大一點，圈才整個看得到
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, L, L);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage($('pad'), p[0] - n / 2, p[1] - n / 2, n, n, 0, 0, L, L);
+    [['rgba(0,0,0,.75)', 3.5], ['#fff', 1.5]].forEach(v => { x.strokeStyle = v[0]; x.lineWidth = v[1]; x.beginPath(); x.arc(L / 2, L / 2, R / f.k * z, 0, 7); x.stroke(); });
+  }
+  function padShow(R) { if (R) $('pad').getContext('2d').putImageData(E.data, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); }
+  function padLine(p) {
+    const c = E.cur, R = E.tool.line(c.pts.length ? c.pts[c.pts.length - 1] : p, p, c.r);
+    c.pts.push(p);
+    if (R) { c.hit = true; padShow(R); }
+  }
+  function padEnd() {
+    const c = E.cur;
+    E.cur = null;
+    if (c.hit) { E.strokes.push({ r: c.r, pts: c.pts }); E.rev++; }
+    else if (E.tool.isFace(c.pts[0])) say('msg2', '臉不能塗', 'bad');
+    refresh2();
+  }
+  const padPoint = e => { const f = padFit(); return [(e.clientX - f.x) / f.k, (e.clientY - f.y) / f.k]; };
+  function padDown(e) {
+    if (E.cur || E.saving || e.button) return;                                   // 一次一根手指、只收左鍵
+    try { $('pad').setPointerCapture(e.pointerId); } catch (err) { /* 沒有也能塗 */ }
+    E.cur = { id: e.pointerId, r: BRUSH[E.size] / padFit().k, pts: [], hit: false };
+    say('msg2', '');
+    padLine(padPoint(e));
+    aim(padPoint(e));
+  }
+  function padMove(e) {
+    if (E.cur && E.cur.id !== e.pointerId) return;
+    if (E.cur) padLine(padPoint(e));
+    aim(padPoint(e));
+  }
+  function padUp(e) {
+    if (E.cur && E.cur.id === e.pointerId) padEnd();
+  }
+  function padKey(e) {
+    const k = padFit().k, step = (e.shiftKey ? 10 : 1) / k, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key], at = E.at || [Bg.W / 2, Bg.H / 2];
+    if (E.cur || E.saving || !(d || e.key === ' ')) return;
+    e.preventDefault();
+    if (d) return aim([clamp(at[0] + d[0], 0, Bg.W), clamp(at[1] + d[1], 0, Bg.H)]);
+    E.cur = { id: -1, r: BRUSH[E.size] / k, pts: [], hit: false };
+    say('msg2', '');
+    padLine(at);
+    padEnd();
+    aim(at);
+  }
+  function undoErase() {
+    if (!$('pad') || E.cur || E.saving || !E.strokes.length) return;
+    E.strokes.pop(); E.rev++;
+    padShow(E.tool.redo(E.strokes));
+    if (!$('ring').hidden) aim(E.at);
+    say('msg2', '');
+    refresh2();
+  }
+  async function endErase() {
+    const tok = E.tok;
+    if (!tok || E.saving) return;
+    if (E.cur) padEnd();                     // 手指還沒離開就按「好了」：這一筆先算完
+    if ($('pad') && E.rev !== E.saved) {
+      E.saving = true;
+      refresh2();
+      const rev = E.rev, blob = await blobOf(E.tool.image, 'image/jpeg', CFG.saveQuality).catch(() => null);
+      if (E.tok !== tok) return;
+      E.saving = false;
+      if (!blob) { say('msg2', '沒存成，再按一次', 'bad'); refresh2(); return; }
+      deliver(blob);
+      E.saved = rev;
+      if (E.strokes.length) S.rec.erased = { strokes: E.strokes.length, px: E.tool.count() }; else delete S.rec.erased;
+      showTips();
+      renderOrg();
+    }
+    closePad();
+    $('result').hidden = false;
+    say('msg2', '');
+    refresh2();
+  }
+
+  // ---------- 主辦人 ----------
+  function thumb(img, cap) {
+    const c = el('canvas'), k = Math.min(1, 512 / img.w), full = canvasOf(img);
+    c.width = Math.round(img.w * k); c.height = Math.round(img.h * k);
+    const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(full, 0, 0, c.width, c.height);
+    full.width = full.height = 0;
+    return el('figure', null, [c, el('figcaption', null, cap)]);
+  }
+  function table(head, rows, wrapCol) {
+    const tr = el('tr');
+    head.forEach(h => tr.appendChild(el('th', null, h)));
+    const body = el('tbody');
+    rows.forEach(r => {
+      const x = el('tr');
+      r.forEach((c, i) => x.appendChild(el('td', i === wrapCol ? { class: 'wrap' } : null, String(c == null ? '' : c))));
+      body.appendChild(x);
+    });
+    return el('div', { class: 'scroll' }, el('table', null, [el('thead', null, tr), body]));
+  }
+  const flagsText = list => (list || []).map(f => (Prompts.ISSUES[f.code] || f.code) + (f.person ? '（第 ' + f.person + ' 位）' : '')).join('、');
+  function runnerText() {
+    const sh = G.shared;
+    if (sh.langgraph === null) return '還沒試跑';
+    return sh.langgraph ? 'LangGraph' : '內建（LangGraph 不能用：' + ((sh.selfTest && sh.selfTest.why) || '') + '）';
+  }
+  function renderOrg() {
+    if ($('org').hidden) return;
+    const box = $('orgBody'), R = S.rec;
+    box.textContent = '';
+    if (DEMO) box.appendChild(el('p', null, '示範頁：底片與評估都是假的，不連網。'));
+    box.appendChild(el('p', null, '檢查的跑法：' + runnerText() + '。這台電腦拍了 ' + countNow() + ' 張。'));
+    $('copy').disabled = !R;
+    if (!R) return;
+    if (!R.attempts) { box.appendChild(el('p', null, '上一張：頁面出錯（' + (R.error ? [R.error.kind, R.error.why].filter(Boolean).join('：') : '') + '）')); return; }
+    const VERDICT = { pass: '通過', partial: '只做了一部分評估', unchecked: '沒檢查到', flagged: '有問題', none: '沒有照片', cancelled: '取消' };
+    box.appendChild(el('h2', null, '上一張'));
+    box.appendChild(el('p', null, PLACE[R.place] + '、' + STYLE[R.style].zh + '；' + ({ full: '全身', half: '半身', eye: '近拍', sit: '坐姿（' + (POSE[R.put.pose] || '') + (R.put.arms ? '、手臂用原照' : '') + '）' })[R.put.mode] + '，頭高 ' + Math.round(R.put.headPx) + ' px，照片縮放 ' + R.put.s.toFixed(2) + (R.put.hand ? '，框拉過' : '')
+      + (R.outfits.pics ? '；衣服照圖畫' : R.outfits.byText ? '；衣服照文字畫（' + (R.outfits.byText === 'many' ? '一次送不了這麼多張圖' : '讀不到衣服的圖') + '）' : '')));
+    box.appendChild(el('p', null, '結果：' + (VERDICT[R.verdict] || R.verdict) + '（評估 ' + R.checked + '／' + R.expected + '）；交付第 ' + (R.delivered + 1) + ' 次；跑法 ' + R.runner
+      + '；共 ' + (R.ms.total / 1000).toFixed(1) + ' 秒（準備 ' + ((R.ms.prep || 0) / 1000).toFixed(1) + '）' + (R.erased ? '；塗掉 ' + R.erased.strokes + ' 筆' : '')));
+    if (R.error) box.appendChild(el('p', null, '錯誤：' + clean(R.error.node + ' ' + R.error.kind + ' ' + (R.error.status || '') + ' ' + (R.error.code || ''))));
+    if (R.shown.length) box.appendChild(el('p', null, '標出來的問題：' + flagsText(R.shown)));
+    const many = R.attempts.filter(Boolean).length > 1;
+    if (many) {
+      const tabs = el('div', { class: 'row chips' });
+      R.attempts.forEach((a, i) => {
+        if (!a) return;
+        const b = el('button', { type: 'button', 'aria-checked': String(i === S.view) }, '第 ' + (i + 1) + ' 次');
+        b.addEventListener('click', () => { S.view = i; renderOrg(); });
+        tabs.appendChild(b);
+      });
+      box.appendChild(tabs);
+    }
+    const i = S.view, a = R.attempts[i], hv = S.heavy && S.heavy[i];
+    if (a) {
+      // 一個有效的檢查都沒有時，流程圖給的是排序用的分數（3.5），不是檢查員給的：不顯示
+      const checked = R.checks.some(c => c.attempt === i && c.ok && c.checker !== 'review');
+      box.appendChild(el('p', null, '第 ' + (i + 1) + ' 次：分數 ' + (a.score == null || !checked ? '—' : a.score) + '；產圖 ' + (a.shootMs / 1000).toFixed(1) + ' 秒'
+        + (a.fixes.length ? '；加的修正：' + a.fixes.map(c => Prompts.ISSUES[c] || c).join('、') : '')
+        + (a.confirmed.length ? '；確認的問題：' + flagsText(a.confirmed) : '') + (a.unreviewed.length ? '；沒複查的問題：' + flagsText(a.unreviewed) : '')));
+      if (hv && S.sent) {
+        box.appendChild(el('div', { class: 'three' }, [thumb(S.sent, '送出的照片'), thumb(hv.shot, '模型畫的'), thumb(hv.result, '成品')]));
+      }
+      box.appendChild(table(['臉', '貼回', '相似度', '差距', '位移', '縮放', '頭畫大', '調亮', '顏色倍數'], a.faces.map((f, k) => [
+        '第 ' + (k + 1) + ' 位', f.pasted ? '有' + pastedHow(f) : '沒有：' + (WHY[f.why] || f.why), f.ncc == null ? '' : f.ncc.toFixed(3), f.margin == null ? '' : f.margin.toFixed(3),
+        f.dx == null ? '' : f.dx.toFixed(1) + '、' + f.dy.toFixed(1), f.s == null ? '' : f.s.toFixed(3),
+        !f.head || !f.head.ok ? '' : f.head.r.toFixed(2) + (f.head.done ? '（縮回）' : ''), (R.gains[k] || 0).toFixed(2), f.gain ? f.gain.map(v => (v == null ? '' : v.toFixed(2))).join('／') : ''
+      ])));
+      box.appendChild(table(['評估', '模型', '分數', '問題', '理由', '秒'], R.checks.map((c, ci) => ({ c: c, t: S.notes && S.notes[ci] })).filter(o => o.c.attempt === i).map(o => {
+        const c = o.c, t = o.t || { summary: '', notes: [] };
+        const what = c.skipped ? '不用看' : !c.ok ? '沒檢查：' + c.why : c.issues.length ? c.issues.map(x => (Prompts.ISSUES[x.code] || x.code) + (x.person ? '（第 ' + x.person + ' 位）' : '') + (x.serious ? '【嚴重】' : '')).join('、') : '沒有';
+        return [CHECK_ZH[c.checker] || c.checker, c.model + (c.fallback ? '（備援）' : ''), c.score == null ? '' : c.score, what, clean([t.summary].concat(t.notes).filter(Boolean).join(' ／ ')), (c.ms / 1000).toFixed(1)];
+      }), 4));
+    }
+  }
+  const pastedHow = f => { const v = [].concat(f.fade ? f.fade.map(e => SIDE[e] || e).join('、') + '緣淡出' : [], f.group ? '靠其他人的位置' : []); return v.length ? '（' + v.join('、') + '）' : ''; };
+  async function copyResult() {
+    if (!S.rec) return;
+    const t = JSON.stringify(S.rec);
+    try { await navigator.clipboard.writeText(t); say('orgMsg', '複製好了'); }
+    catch (e) {
+      const ta = el('textarea');
+      ta.value = t;
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { /* 不能複製 */ }
+      ta.remove();
+      say('orgMsg', ok ? '複製好了' : '複製不了', ok ? '' : 'bad');
+    }
+  }
+
+  // ---------- 接上畫面 ----------
+  const fileInput = $('file');
+  ['pick', 'pick2', 'pick3'].forEach(id => $(id).addEventListener('click', () => {
+    if (id !== 'pick' && phoneOk()) return restart();
+    fileInput.value = ''; fileInput.click();
+  }));
+  fileInput.addEventListener('change', () => openFile(fileInput.files && fileInput.files[0], 'file'));
+  if (TK) fileInput.setAttribute('accept', 'image/jpeg,image/png,image/webp');      // 手機：不列 HEIC，iPhone 會先轉成 JPEG 再交過來
+  // 手機（用手指的裝置、帶票進來的）：存照片先試分享選單（iPhone 選「儲存影像」就進相簿）；不能分享、或分享失敗過一次，就照一般的下載
+  const SHARE = { off: false, how: '' };
+  if (TOUCH) $('save').textContent = '存到手機';
+  $('save').addEventListener('click', e => {
+    SHARE.how = 'download';
+    if (!TOUCH || SHARE.off || !S.blob) return;
+    let file = null, can = false;
+    try {
+      file = new File([S.blob], '聖誕村紀念照.jpg', { type: 'image/jpeg' });
+      can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+    } catch (err) { can = false; }
+    if (!can) return;
+    e.preventDefault();
+    SHARE.how = 'share';
+    navigator.share({ files: [file] }).catch(err => {
+      if (err && err.name === 'AbortError') return;   // 自己按了取消
+      SHARE.off = true;                                // 分享不了：再按一次就直接下載
+    });
+  });
+  // 切到別的 App 再回來，瀏覽器會把「螢幕不關」放掉：還在拍就再要一次
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.busy) wake(true); });
+  // 帶票進來的：開頁先問函式一聲（不擋畫面）。票不能用、過期、拍完了、活動結束、底片用完、函式還沒設好，就先說，不讓人圈完臉才知道。連不上先不說，拍的時候會說
+  const HELLO = { state: TK ? 'wait' : 'none' };
+  function hello() {
+    if (!TK) return;
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), CFG.helloTimeoutMs);
+    fetch(TK.url + '?a=hello', { method: 'POST', headers: { 'x-ticket': TK.ticket }, signal: ctrl.signal, cache: 'no-store' })
+      .then(r => r.json().then(j => {
+        j = j || {};
+        if (r.status === 200) {
+          const left = j.left || {};
+          if (typeof left.takes === 'number') TK.left = left.takes;
+          const why = j.ended ? 'ended' : !j.openai || !j.caps ? 'config' : left.takes === 0 ? 'ticket_used' : left.event === 0 ? 'event_cap' : left.day === 0 ? 'day_cap' : '';
+          if (why) gate(why);
+        } else if (r.status < 500 && typeof j.error === 'string') gate(codeOf(j.error));      // 403 ticket、410 expired、404 action（舊版的函式）
+      }))
+      .catch(() => {})
+      .then(() => { clearTimeout(timer); HELLO.state = 'done'; });
+  }
+  $('phone').addEventListener('click', startPhone);
+  $('qrStop').addEventListener('click', stopPhone);
+  $('send').addEventListener('click', startSend);
+  $('outStop').addEventListener('click', () => { stopSend(); say('msg2', ''); refresh2(); });
+  // 整個視窗都接拖放：拖歪了瀏覽器會直接打開那張照片
+  window.addEventListener('dragover', e => { e.preventDefault(); $('pickBox').classList.add('over'); });
+  window.addEventListener('dragleave', () => $('pickBox').classList.remove('over'));
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    $('pickBox').classList.remove('over');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) openFile(f);
+  });
+  document.addEventListener('paste', e => {
+    const fs = e.clipboardData && e.clipboardData.files;
+    const f = fs && Array.prototype.filter.call(fs, x => /^image\//.test(x.type))[0];
+    if (f) { e.preventDefault(); openFile(f); }
+  });
+  const board = $('photo');
+  board.addEventListener('pointerdown', onDown);
+  board.addEventListener('pointermove', onMove);
+  board.addEventListener('pointermove', onHover);
+  board.addEventListener('pointerup', onUp);
+  board.addEventListener('pointercancel', onUp);
+  board.addEventListener('keydown', onKey);
+  let rz = 0;
+  window.addEventListener('resize', () => { aim(null); clearTimeout(rz); rz = setTimeout(layout, 150); });   // 筆的圈是照舊的大小擺的，先收起來
+  $('next').addEventListener('click', () => { if (S.plan && !$('next').disabled) show(2); });
+  $('back').addEventListener('click', () => show(1));
+  $('shoot').addEventListener('click', shootNow);
+  $('erase').addEventListener('click', startErase);
+  $('undo').addEventListener('click', undoErase);
+  $('erased').addEventListener('click', endErase);
+  $('brush').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { E.size = b.dataset.size; refresh2(); }));
+  window.addEventListener('keydown', e => { if (E.tok && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'z') { e.preventDefault(); undoErase(); } });
+  $('more').addEventListener('click', () => { clearResult(); say('msg2', ''); refresh2(); });      // 回到選地點與風格
+  $('cancel').addEventListener('click', cancelRun);
+  $('beauty').addEventListener('change', () => { if (S.busy) return; S.beauty = $('beauty').checked; renderOpts(); });
+  $('skin').addEventListener('change', () => { if (S.busy) return; S.skin = $('skin').checked ? S.skinPick : ''; renderOpts(); });
+  $('skinMode').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (S.busy || !S.skin) return;
+    S.skin = S.skinPick = b.dataset.mode;
+    renderOpts();
+  }));
+  $('orgBtn').addEventListener('click', () => {
+    const open = $('org').hidden;
+    $('org').hidden = !open;
+    $('orgBtn').setAttribute('aria-expanded', String(open));
+    say('orgMsg', '');
+    renderOrg();
+  });
+  $('zoom').addEventListener('change', () => { S.zoom = $('zoom').checked; });                       // 正在拍的那張不受影響
+  $('copy').addEventListener('click', copyResult);
+  if (TRIAL) { $('banner').textContent = '試產：Flare、低品質'; $('banner').hidden = false; }
+  if (DEMO) {
+    if (DEMO.banner) { $('banner').textContent = DEMO.banner; $('banner').hidden = false; }
+    if (DEMO.sample) {
+      $('sample').hidden = false;
+      $('sample').addEventListener('click', () => { setPhoto(DEMO.sample()); S.isSample = true; });
+    }
+  }
+
+  // 只露狀態，不露金鑰與照片（檢查用）
+  window.__ph = {
+    version: VERSION,
+    state: () => ({
+      screen: S.screen, busy: S.busy, phase: S.phase, photo: [S.W, S.H], place: S.place, places: CFG.places.slice(), style: S.style, styles: CFG.styles.slice(), pose: S.pose,
+      faces: S.faces.map(f => ({ cx: f.cx, cy: f.cy, ry: f.ry, step: f.step, occ: !!f.occ })),
+      plan: S.plan ? { box: S.plan.box, hand: S.plan.hand, full: S.plan.full, gains: S.plan.gains, per: S.plan.per, why: S.plan.why, good: S.plan.good.slice(),
+        fits: CFG.places.reduce((o, p) => { const f = S.plan.fits[p]; o[p] = { ok: f.ok, why: f.why, mode: f.mode, pose: f.pose, arms: f.arms, s: f.s, region: f.region, headPx: f.headPx, heads1: f.heads1, vbox: f.vbox }; return o; }, {}) } : null,
+      bgs: Array.from(BGS.keys()),
+      opts: { beauty: S.beauty, skin: S.skin, shown: !$('opts').hidden }, zoom: S.zoom,
+      keys: { oai: !!K.oai, ant: !!K.ant, relay: !!(K.drop && K.pass), how: K.how, left: K.left, ev: P0.ev },
+      mode: { web: WEB, ticket: !!TK, via: DEMO ? '' : (relayOf() || {}).via || (K.oai ? 'direct' : ''), gate: GATE.code, hello: HELLO.state, left: TK ? TK.left : null, touch: TOUCH, save: SHARE.how, wake: !!WAKE.lock },
+      trial: TRIAL, langgraph: G.shared.langgraph, count: countNow(), done: !!S.url,
+      from: S.from, phone: { can: phoneOk(), wait: !!PH.tok, qr: !!PH.tok && !$('qr').hidden },
+      out: { mode: O.mode, qr: !$('outBox').hidden && !$('outQr').hidden, phoneId: !!S.phoneId },
+      erase: { can: !!S.fin, on: !!E.tok, ready: !!$('pad'), size: E.size, strokes: E.strokes.length, faces: S.fin ? S.fin.faces.map(f => [r4(f.ex), r4(f.ey), r4(f.rx), r4(f.ry)]) : [] },
+      held: { prep: !!S.prep, heavy: !!S.heavy, sent: !!S.sent, rec: !!S.rec, result: !!$('result') }
+    }),
+    last: () => (S.rec ? JSON.parse(JSON.stringify(S.rec)) : null)
+  };
+
+  refresh1();
+  // 開頁先用假的產圖、假的檢查員把流程圖試跑一遍（不連網、不花錢）：LangGraph 走不通就都用內建的
+  tryEnvJs().then(() => { drawPick(); return G.selfTest(); }).then(renderOrg, renderOrg);    // env.js 讀到函式的話，「用手機傳」這時才出現
+  if (WEB && !TK) gate('no_ticket');
+  hello();
+})();
+</script>
+</body>
+</html>
