@@ -215,6 +215,12 @@ main:has(> #banner:not([hidden])) .print { --room: calc(100vh - 360px); }      /
 #s2.done .end { gap: 4px 18px; }
 #s2.done .end button { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--paper-dim); font-weight: 400; text-decoration: underline; }
 .pair:not(:has(> :not([hidden]))), .end:not(:has(> :not([hidden]))) { display: none; }
+/* 人多的時候卡片比視窗高：最下面那一排鈕（下一步、拍照、拍的時候的取消）貼在視窗下緣，不用捲就按得到；捲到底就回到原來的位置（12/17 第 26 版）。
+   鈕後面墊一塊卡片的顏色，上緣漸淡，捲過去的東西從鈕的後面過；用鍵盤移到的東西會停在這一排上面，不會被它擋住。
+   拍好以後那一排是兩個連結，不貼（貼了會蓋到「塗掉」和 QR code） */
+html { scroll-padding-bottom: 96px; }
+#row1, #s2:not(.done) .end { position: sticky; bottom: 8px; z-index: 1; }
+#row1::before, #s2:not(.done) .end::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: -16px; bottom: -8px; background: linear-gradient(rgba(251, 246, 234, 0), var(--paper) 16px); }
 
 /* 最下面：生成過程 */
 .foot { margin-top: 12px; display: flex; justify-content: flex-end; }
@@ -406,7 +412,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
    - 產圖失敗不自動重送（重送可能重複算錢）；自動重拍只在檢查不合格時、最多 1 次（流程圖管）。 */
 (function () {
   'use strict';
-  const VERSION = '25';
+  const VERSION = '26';
   const WEB = true;   // 網路版（tools/make-web-pack.py 改成 true）：不讀金鑰檔，只認網址後面的票
   const NEED = { core: '5', bg: '7', sit: '1', prompts: '11', graph: '10', drop: '4' };   // 旁邊的檔要是這幾版（photo-drop.js 少了或版本不對，只是沒有「用手機傳」與「傳到手機」）
   const P0 = window.__ph0 || { before: Object.getOwnPropertyNames(window), ev: 'none' };
