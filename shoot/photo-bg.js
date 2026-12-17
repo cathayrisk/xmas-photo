@@ -2,6 +2,9 @@
    照片擺到標準背景上 → 模型把人融進去 → 換回標準背景 → 把畫大的頭縮回照片的比例 → 貼回原照的臉 → 收尾。
    成品上多出來的東西，使用者可以塗掉（版本 3，12/13）：塗到的地方換回標準背景，見 eraser。
    放大檢查要看的圖（版本 4，12/13）：頭、上半身、腳各切一塊放大，見 closer。
+   家門口站著的全身照只留到大腿（12/15）：見 place 與 STREET 的 thigh。那一次版本號沒有動（6）：頁面用的函式與回傳的欄位都沒變，只多一個 thigh，
+   所以只換這一個檔就生效；要分辨有沒有這一條，看 PLACES.street.real.thigh 有沒有值。
+   幾張照片拼成一張合照（版本 7，12/15 晚上）：見 merge。頁面第 24 版起要用它，所以版本號加了一號。
    移植自 research/fixed-bg-lab-2026-12-12（fixbg.js、fixbg-post.py、head-fit.py、face-finish.py、soften-highlights.py）；
    實驗裡用手讀的數字（脖子、頭頂、要不要重打光）這裡都由程式決定。
    圖一律是 { w, h, d }（RGBA，透明度不看、輸出一律 255）。不碰畫面、不連網、不讀檔、不碰金鑰。
@@ -13,7 +16,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
   'use strict';
 
-  const VERSION = '6';
+  const VERSION = '7';
   const BW = 1536, BH = 1024;             // 標準背景與成品的尺寸
   const LIN = Core.LIN, toSrgb8 = Core.toSrgb8, YW = [0.2126, 0.7152, 0.0722];
 
@@ -22,12 +25,15 @@
      horizon 地平線；camera 鏡頭離地幾公尺；k 頭頂在地平線上方幾個頭高（站在和路人同一片地上的大人）；
      avoid 頭不放在這個框前面；landmarks 換回背景時不往外延伸進去的框；slots 單人放畫面寬的哪裡（先試人在原照偏的那一邊）；group 合照放哪裡；
      塔下巷、城門街的量法在 research/spot-layout-2026-12-13/readme.md。
-     head 全身照的頭大約多高；eye 照片只拍到腰、照實際比例放不下時：眼睛對齊地平線、照片下緣對齊畫面下緣。 */
+     head 全身照的頭大約多高；eye 照片只拍到腰、照實際比例放不下時：眼睛對齊地平線、照片下緣對齊畫面下緣。
+     thigh（只有家門口有，12/15 使用者定）：站著的全身照不擺全身，只留頭頂到鞋底的這個比例（到大腿），人比全身大約 1.6 倍。
+       家門口的全身是五個地點裡最小的（頭 40～50 px、人佔畫面高的三成多），背景裡又沒有路人可以比，看起來人和房子不成比例。
+       量法與依據在 research/framing-2026-12-15/readme.md。 */
   const PERSON_H = 1.7, LOW_Y = 1008;     // 平均身高（公尺）；鞋底最低點放在畫面的哪個 y
   const HALL = { horizon: 613, camera: 1.47, k: 1.0, avoid: [1150, 30, 1240, 634], landmarks: [[1150, 30, 1240, 634], [1150, 310, 1536, 636], [505, 345, 648, 655]],
     slots: [0.27, 0.64], group: 0.55, head: 62, eye: { slot: 0.585 } };
   const STREET = { horizon: 641, camera: 1.67, k: 0.13, avoid: [445, 575, 590, 712], landmarks: [[445, 230, 650, 712], [1108, 65, 1420, 708]],
-    slots: [0.2, 0.4785], group: 0.57, head: 50, eye: { slot: 0.57 } };
+    slots: [0.2, 0.4785], group: 0.57, head: 50, eye: { slot: 0.57 }, thigh: 0.68 };
   const ROOM = { horizon: 418, camera: 1.29, k: 1.78, avoid: [948, 350, 1360, 632], landmarks: [[200, 150, 475, 652], [948, 150, 1360, 632]],
     slots: [0.4, 0.5], group: 0.46, head: 100, eye: { slot: 0.553 } };
   const LANE = { horizon: 650, camera: 1.42, k: 1.22, avoid: [380, 200, 430, 500], landmarks: [[380, 200, 430, 500], [990, 258, 1138, 490]],
@@ -127,8 +133,9 @@
     return null;
   }
 
-  const BODY_RATIO = 9.0;                 // 圈臉的頭高推全身：量過 4 個人是 8.2～11.5 倍，只拿來放預設的框
+  const BODY_RATIO = 9.0;                 // 圈臉的頭高推全身：量過 4 個人是 8.2～11.5 倍，只拿來放預設的框（和不知道腳在哪裡時推「到大腿」）
   const FULL_EDGE = 0.012;                // 人框的下緣離照片下緣不到照片高的這個比例：當成沒拍到腳
+  const THIGH_LEVEL = 1.5;                // 只留到大腿：合照裡每個人的頭頂要差不多高（差在這麼多個頭高以內）；有人蹲著、帶小孩的照原本的擺法
 
   /* 框住整群人的框（原照座標 [x0, y0, x1, y1]）的預設值：照圈臉推，使用者再拉。
      拍得到腳（下緣可能在照片裡）時下緣放在頭頂往下 9 個頭高，否則到照片下緣。 */
@@ -146,7 +153,8 @@
   const isFull = (H, box) => box[3] < H * (1 - FULL_EDGE);
 
   /* 把照片擺到某個地點。heads：[[臉中心 x, 頭頂 y, 下巴 y], …]（原照座標，由左到右）；box：框住整群人的框（沒給就用預設）；hat：有人要戴頭飾，頭頂上面多留一點。
-     回傳 { ok, why, mode（'full' 全身、'half' 照實際比例、'eye' 眼睛對齊地平線）, s, ox, oy, region（照片框，整數）,
+     回傳 { ok, why, mode（'full' 全身、'half' 照實際比例、'eye' 眼睛對齊地平線）, thigh（true：拍到腳的照片只留到大腿，mode 是 'half'；見地點資料的 thigh）,
+            s, ox, oy, region（照片框，整數）,
             api（模型可以改的地方：照片框往外 16 px；原照的邊切到人的那一側，放寬到本來要留的寬度，讓模型把肩膀、手臂補完）,
             heads1（臉在畫面上的位置）, vbox（畫面換回原照的框，可以超出原照）, headPx, headTop, top（人框上緣在畫面的 y）, feet（鞋底的 y，全身才有）, edges（原照的邊切到的那幾側）, warnings }
      why：too_close 拍得太近，照片下緣蓋不到畫面下緣；no_room 放不下（人太多或靠得太開） */
@@ -162,23 +170,31 @@
     const topOf = user ? Math.max(TOP_MIN, (topMin - b[1]) / hRef + 0.35) : TOP;
     const com = { horizon: base.horizon, avoid: base.avoid, top: topOf, topMin: user ? topOf : TOP_MIN, hat: hat ? HAT_TOP : 0 };
     const slots = one ? base.slots : [base.group, base.group];
-    // 合照避不開地標時，寧可擋到地標，也不要把人縮得比實際小
-    const tryAt = o => plan(W, H, heads, Object.assign({}, com, o)) || (one ? null : plan(W, H, heads, Object.assign({}, com, o, { avoid: NO_AVOID })));
+    // 合照避不開地標時，寧可擋到地標，也不要把人縮得比實際小。h：把照片當成只到這個高度（只留到大腿時用）；沒給就是整張
+    const tryAt = (o, h) => plan(W, h || H, heads, Object.assign({}, com, o)) || (one ? null : plan(W, h || H, heads, Object.assign({}, com, o, { avoid: NO_AVOID })));
+    // 照實際比例擺（半身）：頭頂的平均放在地平線上方 k 個頭高，照片的下緣蓋到畫面下緣
+    const halfAt = h => tryAt({ slots: slots, side: sideOf(one ? SIDE : GROUP_SIDE), k: base.k, head: base.head, headMax: HEAD_MAX, headMin: one ? HEAD_MIN : GROUP_HEAD_MIN }, h);
     const full = isFull(H, b);
-    let mode = full ? 'full' : 'half', pl = null;
-    if (full) {
-      // 全身：身高＝圈臉推的頭頂（頭髮、帽子再多 3%）到鞋底；平均身高算 1.70 m、鞋底放在 LOW_Y
-      const low = b[3], feet = low - 0.02 * (low - topMean), tall = (feet - topMean) * 1.03;
-      let s = (LOW_Y - base.horizon) / (base.camera * tall / PERSON_H + low - feet);
-      s = Math.min(s, 1.1 * base.head / hRef);         // 蹲著、坐著的人：身高不到一個大人，改用頭的大小定
-      const hpx = s * hRef, oy = LOW_Y - s * low;
+    let mode = full ? 'full' : 'half', pl = null, thigh = false;
+    // 鞋底在框的下緣往上 2%；身高＝圈臉推的頭頂（頭髮、帽子再多 3%）到鞋底。沒拍到腳的照片不知道腳在哪裡，照預設的框推（頭頂往下 9 個頭高）
+    const low = full ? b[3] : topMean + BODY_RATIO * hRef, feet = low - 0.02 * (low - topMean), tall = (feet - topMean) * 1.03;
+    // 全身的縮放：平均身高算 1.70 m、鞋底放在 LOW_Y；蹲著、坐著的人身高不到一個大人，改用頭的大小定
+    const sTall = (LOW_Y - base.horizon) / (base.camera * tall / PERSON_H + low - feet), sHead = 1.1 * base.head / hRef;
+    if (base.thigh && sTall <= sHead && maxOf(heads.map(hd => hd[1])) - topMin <= THIGH_LEVEL * hRef) {
+      // 只留到大腿：站著的大人（縮放是身高定的）、頭頂差不多高才做。把照片當成只到頭頂往下「thigh × 頭頂到鞋底」的地方，照半身的規則擺；
+      // 照片本來就沒拍到那麼下面、或這樣放不下，就照原本的擺法
+      const cutY = topMean + base.thigh * (feet - topMean), t = cutY < H - 0.5 ? halfAt(cutY) : null;
+      if (t && !t.short) { pl = t; mode = 'half'; thigh = true; }
+    }
+    if (!pl && full) {
+      const s = Math.min(sTall, sHead), hpx = s * hRef, oy = LOW_Y - s * low;
       pl = tryAt({ slots: slots, side: sideOf(one ? SIDE : GROUP_SIDE), k: (base.horizon - (oy + topMean * s)) / hpx,
         head: hpx, headMax: hpx * 1.0001, headMin: hpx * 0.99 });
       if (pl && pl.short) pl = null;                   // 鞋底下面照片就沒了：照片下緣蓋不到畫面下緣
       if (!pl) mode = 'half';
     }
     if (!pl) {
-      pl = tryAt({ slots: slots, side: sideOf(one ? SIDE : GROUP_SIDE), k: base.k, head: base.head, headMax: HEAD_MAX, headMin: one ? HEAD_MIN : GROUP_HEAD_MIN });
+      pl = halfAt();
       if (!pl || pl.short) {
         const e = plan(W, H, heads, Object.assign({}, com, { slots: [base.eye.slot, base.eye.slot], side: sideOf(one ? EYE_SIDE : GROUP_SIDE), k: EYE_HEAD_TOP,
           avoid: NO_AVOID, head: 40, headMax: EYE_HEAD_MAX, headMin: 30 }));
@@ -194,7 +210,7 @@
     if (cut('right')) api[2] = Math.max(api[2], Math.ceil(pl.want[2]));
     if (s > 1.15) warnings.push({ code: 'small_photo' });                           // 照片比畫面上的小，放大超過 1.15 倍會糊
     return {
-      ok: true, why: '', mode: mode, place: where, style: style, box: b, s: s, ox: ox, oy: oy, region: R,
+      ok: true, why: '', mode: mode, thigh: thigh, place: where, style: style, box: b, s: s, ox: ox, oy: oy, region: R,
       api: [Math.max(0, api[0]), Math.max(0, api[1]), Math.min(BW, api[2]), Math.min(BH, api[3])],
       heads1: heads.map(hd => [ox + hd[0] * s, oy + hd[1] * s, oy + hd[2] * s]),
       vbox: [-ox / s, -oy / s, (BW - ox) / s, (BH - oy) / s],
@@ -205,9 +221,80 @@
 
   /* 給提示詞用的構圖：full 全身（否則下緣切到人）、head 頭的中心在畫面高的哪裡（0 是上緣）、figure 人佔畫面高的比例（全身才有）、
      headPx 頭高、edges 原照的邊有沒有切到人。只有數字，換成哪一句由 photo-prompts.js 決定。 */
-  function frameOf(pl) {
+  function frameOf(pl, holes) {
     const tops = pl.heads1.map(hd => hd[1]), mid = mean(pl.heads1.map(hd => (hd[1] + hd[2]) / 2));
-    return { full: pl.mode === 'full', head: r4(mid / BH), figure: pl.mode === 'full' ? r4((pl.feet - mean(tops)) / BH) : null, headPx: r2(pl.headPx), edges: pl.edges.length > 0 };
+    // 合照（holes：merge 給的）：有一張照片的上緣落在照片框裡，頭頂上面沒有照片。和原照的邊切到人一樣算，模型才會把切到的頭髮補完。
+    // 只看不戴頭飾時的照片框（人框上緣往上 0.35 個頭高，和 place 的 topOf 相同）：為了頭飾多留的那一段本來就是空的，不算切到
+    const base = pl.top == null ? pl.region[1] : Math.max(pl.region[1], pl.top - 0.35 * pl.headPx);
+    const cut = (holes || []).some(q => q[1] <= 0 && pl.oy + q[3] * pl.s > base + 0.5 && pl.ox + q[2] * pl.s > pl.region[0] + 0.5 && pl.ox + q[0] * pl.s < pl.region[2] - 0.5);
+    return { full: pl.mode === 'full', head: r4(mid / BH), figure: pl.mode === 'full' ? r4((pl.feet - mean(tops)) / BH) : null, headPx: r2(pl.headPx), edges: pl.edges.length > 0 || cut };
+  }
+
+  // ---------- 合照：幾張照片拼成一張 ----------
+  /* 幾張各自拍的照片左右相接拼成一張，之後照一張照片的合照走（版本 7，12/15；試拍與依據在 research/merge-lab-2026-12-15/readme.md）。
+     這裡只算位置與大小、不碰像素：頁面照 parts 把每張照片的那一塊畫上去，沒有照片的地方留灰色。
+     members：由左到右，每張 { W, H, heads：[[臉中心 x, 頭頂 y, 下巴 y], …], box：框住這張照片裡的人的框 [x0, y0, x1, y1] }，都是各自原照的座標。
+     每張照片一個縮放（頭高用中位數、頭頂用平均，和 plan 相同）；人框左右相接、不重疊，接縫不處理（模型會把人框裡原照的背景重畫掉）。
+       full  每張都拍到腳（isFull）：鞋底（框的下緣）對齊；大小取「一樣高」與「頭一樣大」的幾何平均。
+             只對齊身高，從高處拍的人頭會大一截；只對齊頭，他會矮一截 [量測：試拍的三張，各讓一半時兩邊各差 8% 左右]
+       half  有人沒拍到腳：頭一樣大、頭頂對齊，下緣切在拍得最短的那一張
+     只縮小不放大（倍數最大的那一張是 1）；拼好的照片超過 limit（{ maxPixels, maxSide }）就整張再縮。
+     回傳 { mode, W, H, parts：每張 { s, ax, ay（拼好的座標 ＝ a ＋ 原照座標 × s）, src：原照的哪一塊 [x0, y0, x1, y1], dst：畫到哪裡（整數）, gap：這一條的上面、下面各有幾列沒有照片 },
+            heads：每張臉在拼好的照片上的位置, from：每張臉是第幾張照片的, holes：沒有照片的地方 [[x0, y0, x1, y1], …]（交給 compose、frameOf）,
+            box：框住所有人的框（下緣：full 是鞋底，half 是照片的下緣）} */
+  const MERGE_TOP = 1.0, MERGE_GROUND = 0.6, MERGE_SIDE = 0.6;   // 最高的頭頂上面、鞋底下面、最外側兩個人框的外面，各多留幾個頭高的照片
+  function merge(members, limit) {
+    if (!members || members.length < 2) throw new RangeError('merge');
+    const ms = members.map(m => {
+      if (!m || !m.heads || !m.heads.length || !m.box) throw new RangeError('merge');
+      const tops = m.heads.map(hd => hd[1]);
+      const o = { W: m.W, H: m.H, heads: m.heads, box: m.box, h: median(m.heads.map(hd => hd[2] - hd[1])), top: mean(tops), topMin: minOf(tops), full: isFull(m.H, m.box) };
+      if (!(o.h > 0) || !(m.box[2] > m.box[0]) || !(m.box[3] > o.top)) throw new RangeError('merge');
+      return o;
+    });
+    const n = ms.length, full = ms.every(m => m.full);
+    const raw = ms.map(m => full ? 1 / Math.sqrt((m.box[3] - m.top) * m.h) : 1 / m.h), rawMax = maxOf(raw);
+    const lay = g => {
+      ms.forEach((m, i) => { m.s = raw[i] / rawMax * g; });
+      const hmax = maxOf(ms.map(m => m.h * m.s));
+      // line：對齊的那一條線在拼好的照片的哪個 y（full 是鞋底，half 是頭頂）；最高的頭頂上面留 MERGE_TOP 個頭高
+      const line = maxOf(ms.map(m => ((full ? m.box[3] : m.top) - m.topMin) * m.s)) + MERGE_TOP * hmax;
+      const H = Math.max(1, Math.round(full ? line + MERGE_GROUND * hmax : line + minOf(ms.map(m => (m.H - m.top) * m.s))));
+      let x = 0;
+      ms.forEach((m, i) => {
+        m.ay = line - (full ? m.box[3] : m.top) * m.s;
+        m.l = Math.max(0, m.box[0] - (i === 0 ? MERGE_SIDE * m.h : 0));
+        m.r = Math.min(m.W, m.box[2] + (i === n - 1 ? MERGE_SIDE * m.h : 0));
+        m.x0 = x; m.w = Math.max(1, Math.round((m.r - m.l) * m.s)); m.ax = x - m.l * m.s;
+        x += m.w;
+      });
+      return { W: x, H: H, line: line };
+    };
+    const cap = limit || {}, big = L => Math.max(L.W, L.H) > (cap.maxSide || Infinity) || L.W * L.H > (cap.maxPixels || Infinity);
+    let L = lay(1), g = 1;
+    // 四捨五入可能讓縮完還多一兩個像素：再縮一點，到進得去為止
+    for (let tries = 0; big(L) && tries < 8; tries++) {
+      g *= Math.min((cap.maxSide || Infinity) / Math.max(L.W, L.H), Math.sqrt((cap.maxPixels || Infinity) / (L.W * L.H)), 0.999);
+      L = lay(g);
+    }
+    const heads = [], from = [];
+    const parts = ms.map((m, i) => {
+      const y0 = -m.ay / m.s, y1 = (L.H - m.ay) / m.s, c0 = Math.max(0, y0), c1 = Math.min(m.H, y1);   // 這一條要的是原照的 y0～y1，原照只有 c0～c1
+      const d0 = Math.round((c0 - y0) * m.s), dh = Math.max(0, Math.min(L.H - d0, Math.round((c1 - c0) * m.s)));
+      m.heads.forEach(hd => { heads.push([m.ax + hd[0] * m.s, m.ay + hd[1] * m.s, m.ay + hd[2] * m.s]); from.push(i); });
+      return { s: m.s, ax: m.ax, ay: m.ay, src: [m.l, c0, m.r, Math.max(c0, c1)], dst: [m.x0, d0, m.x0 + m.w, d0 + dh], gap: [d0, L.H - d0 - dh] };
+    });
+    // 沒有照片的地方（拼好的照片的座標）：頁面畫成灰色，送出前換成背景（compose）
+    const holes = [];
+    parts.forEach(p => {
+      if (p.gap[0] > 0) holes.push([p.dst[0], 0, p.dst[2], p.dst[1]]);
+      if (p.gap[1] > 0) holes.push([p.dst[0], p.dst[3], p.dst[2], L.H]);
+    });
+    const a = ms[0], z = ms[n - 1];
+    return {
+      mode: full ? 'full' : 'half', W: L.W, H: L.H, parts: parts, heads: heads, from: from, holes: holes,
+      box: [a.ax + a.box[0] * a.s, Math.max(0, minOf(ms.map(m => m.ay + m.box[1] * m.s))), Math.min(L.W, z.ax + z.box[2] * z.s), full ? L.line : L.H]
+    };
   }
 
   /* 備料：調亮整張原照、每張臉的特寫（PhotoCore.prep）。heads 由左到右；gains 每張臉一個倍數（沒給就自動）。
@@ -259,13 +346,29 @@
     return o;
   }
 
-  // 合成：標準背景上疊照片框那一塊（調亮後的原照）
-  function* compose(bright, bg, pl) {
+  /* 合照拼好的照片裡沒有照片的地方（merge 的 holes）落在畫面的哪裡：只算落在照片框裡的部分，回畫面座標的整數框。
+     pad：往外多算幾 px（負的就是往內縮）。 */
+  function holesIn(pl, holes, pad) {
+    const R = pl.region, out = [];
+    for (const q of holes || []) {
+      const b = [Math.max(R[0], Math.floor(pl.ox + q[0] * pl.s - pad)), Math.max(R[1], Math.floor(pl.oy + q[1] * pl.s - pad)),
+        Math.min(R[2], Math.ceil(pl.ox + q[2] * pl.s + pad)), Math.min(R[3], Math.ceil(pl.oy + q[3] * pl.s + pad))];
+      if (b[2] > b[0] && b[3] > b[1]) out.push(b);
+    }
+    return out;
+  }
+  const HOLE_PAD = 3;                     // 縮放用 Lanczos，一個點會看到左右各 3 px：緊鄰灰色的那幾列也混到灰色，一起留背景
+
+  // 合成：標準背景上疊照片框那一塊（調亮後的原照）。holes：合照才有，拼好的照片裡沒有照片的地方（灰色），那裡留背景、不送灰色
+  function* compose(bright, bg, pl, holes) {
     const R = pl.region, s = pl.s;
     const box = [Math.max(0, (R[0] - pl.ox) / s), Math.max(0, (R[1] - pl.oy) / s), Math.min(bright.w, (R[2] - pl.ox) / s), Math.min(bright.h, (R[3] - pl.oy) / s)];
     const layer = yield* Core.resize(bright, R[2] - R[0], R[3] - R[1], box);
     const d = new Uint8Array(bg.d);
     for (let y = 0; y < layer.h; y++) { const p = y * layer.w * 4; d.set(layer.d.subarray(p, p + layer.w * 4), ((R[1] + y) * BW + R[0]) * 4); }
+    for (const b of holesIn(pl, holes, Math.ceil(HOLE_PAD * Math.max(1, s)))) {
+      for (let y = b[1]; y < b[3]; y++) { const p = (y * BW + b[0]) * 4; d.set(bg.d.subarray(p, p + (b[2] - b[0]) * 4), p); }
+    }
     for (let i = 3; i < d.length; i += 4) d[i] = 255;
     return { w: BW, h: BH, d: d };
   }
@@ -1234,7 +1337,7 @@
 
   return {
     VERSION: VERSION, W: BW, H: BH, PLACES: PLACES, STYLES: STYLES, PEOPLE: PEOPLE,
-    bodyBox: bodyBox, isFull: isFull, place: place, frameOf: frameOf, prep: prep, compose: compose, finish: finish, around: around, closer: closer,
+    bodyBox: bodyBox, isFull: isFull, place: place, merge: merge, holesIn: holesIn, frameOf: frameOf, prep: prep, compose: compose, finish: finish, around: around, closer: closer,
     restoreMoved: restoreMoved, rectcc: rectcc, findFigure: findFigure, restoreFigure: restoreFigure, fitHeads: fitHeads, groupHeads: groupHeads, zoneOf: zoneOf, pasteBack: pasteBack, filmLook: filmLook, ovals: ovals, eraser: eraser,
     _internal: { plan: plan, edt2: edt2, not: not, grow4: grow4, box01: box01, close9: close9, label4: label4, fillHoles: fillHoles, blur: blur, nearHead: nearHead, closeDisc: closeDisc, globalGain: globalGain, diffMap: diffMap, headScale: headScale, shrinkHead: shrinkHead, ellipseOf: ellipseOf, soften: soften, finishFace: finishFace, pct: pct, sum3: sum3 }
   };

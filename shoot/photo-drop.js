@@ -2,6 +2,7 @@
 // 傳照片（start）：開時段 → 中繼回手機頁的網址與 QR code 的格子 → 頁面畫出 QR code → 每 2 秒問一次 → 照片到了就拿下來。
 // 成品傳回手機（give，12/12 加）：照片是手機傳的，先交給原本那支手機；交不了（它拿過了、已經交過、超過時間）或照片不是手機傳的，
 // 就開一個新的 QR code 讓手機掃。交出去之後每 2 秒問一次，手機拿走就停。
+// 合照（版本 4，12/15）：照片是幾支手機各傳一張的，成品每一支各交一次（give 加 only）：交不了那一支就算了，不替它另開 QR code。
 // 只用 photo-drop 的網址與通行碼（頁面從金鑰檔讀來交給這裡）；這個檔不碰 OpenAI、Anthropic 的金鑰，也不存任何東西。
 // QR code 由中繼算好（Supabase 上的 qrcode-generator），這裡只檢查格子、畫出來，不用另外放畫 QR code 的程式。
 // 一般腳本：瀏覽器裡是 window.PhotoDrop，Node 裡是 module.exports（tools/test-photo-drop.mjs 用）。
@@ -11,7 +12,7 @@
   else root.PhotoDrop = api;
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const VERSION = '3';
+  const VERSION = '4';
   const TEXT = {
     net: '連不到傳照片的服務，再按一次',
     pass: '傳照片的通行碼不對，請找工作人員',
@@ -19,6 +20,7 @@
     expired: '這個 QR code 過期了，再按一次',
     other: '傳照片出了問題，再按一次',
     old: '傳到手機還沒設定好，請找工作人員',   // 中繼還是 12/12 以前的版本（不認得 give、out）
+    gone: '這支手機收不到了，改用 QR code',     // only：那支手機拿過了、已經交過，或時段開太久
   };
   const ID_RE = /^[0-9a-z]{6,12}-[A-Za-z0-9_-]{16}$/;
 
@@ -165,9 +167,10 @@
   }
 
   // 成品傳回手機。opt 另外有：blob（成品，JPEG）、id（照片是手機傳的就給那個時段的編號，不是就不給）、
-  //   onSent()（交給原本那支手機了，等它來拿）、onQr(格子, 網址)（改用新的 QR code）、onGot()（手機拿走了）
+  //   onSent()（交給原本那支手機了，等它來拿）、onQr(格子, 網址)（改用新的 QR code）、onGot()（手機拿走了）、
+  //   only（true：只交給 id 那支手機，交不了就回 onError('gone')，不開新的 QR code；合照一次交給幾支手機時用）
   function give(opt) {
-    const blob = opt.blob;
+    const blob = opt.blob, only = opt.only === true;
     return run(opt, async c => {
       if (!blob || typeof blob.size !== 'number' || blob.size < 1024) return c.fail('other');
       let r;
@@ -175,9 +178,10 @@
         try { r = await c.post('give', { 'x-session': opt.id }, blob); } catch (e) { return c.fail('net'); }
         if (!c.live) return false;
         if (r.status === 200) { c.begin(opt.id); if (opt.onSent) opt.onSent(); return true; }
-        // 409：那支手機拿過了或已經交過；410：時段開太久。都改用新的 QR code
+        // 409：那支手機拿過了或已經交過；410：時段開太久。都改用新的 QR code（only：不開，算這一支交不了）
         if (r.status !== 409 && r.status !== 410) return refused(c, r.status);
-      }
+        if (only) return c.fail('gone', r.status);
+      } else if (only) return c.fail('gone');
       try { r = await c.post('out', {}, blob); } catch (e) { return c.fail('net'); }
       if (!c.live) return false;
       if (r.status !== 200) return refused(c, r.status);

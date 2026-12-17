@@ -13,105 +13,215 @@
   --night: #0f1b38;
   --panel: #172a57;
   --field: #0c1630;
+  --well: #13234a;
   --line: #2b4279;
+  --edge: #3d5591;
+  --soft: #5a6f9e;
   --ink: #f4efe6;
   --dim: #bcc6de;
   --gold: #f2c46d;
   --gold-ink: #2a1d05;
   --bad: #ffab9c;
+  --accent: #b3362b;
+  --paper: #fbf6ea;
+  --paper-ink: #3b2a1a;
+  --paper-dim: #6a5a48;
+  --paper-line: #cdbf9f;
+  --paper-bad: #a12a1f;
+  --paper-wait: #8a5a00;
+  --gutter: clamp(12px, 4vw, 24px);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--night); }
 body { margin: 0; color: var(--ink); font: 16px/1.55 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 22px 18px 40px; }
-h1 { margin: 0 0 16px; font-size: 26px; letter-spacing: .06em; }
-h2 { margin: 18px 0 8px; font-size: 18px; color: var(--gold); }
 p { margin: 0; }
-button, .btn { font: inherit; padding: 11px 18px; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+button, .btn { font: inherit; font-weight: 700; min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid var(--soft); background: transparent; color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 button:disabled { opacity: .45; cursor: default; }
-button:focus-visible, .btn:focus-visible, canvas:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.go { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 700; }
-.quiet { background: none; border-color: transparent; color: var(--dim); }
+button:focus-visible, .btn:focus-visible, canvas:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+.alt { border: 2px solid var(--ink); }
+.quiet { min-height: 44px; padding: 0 6px; background: none; border-color: transparent; color: #8e9bbd; font-weight: 400; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .dim { color: var(--dim); }
 .msg { min-height: 1.55em; margin-top: 12px; }
 .msg.bad { color: var(--bad); }
 .msg.wait { color: var(--gold); }
 .banner { margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--gold); border-radius: 10px; color: var(--gold); }
+select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); min-width: 0; }
 
-.drop { border: 2px dashed var(--line); border-radius: 16px; padding: 64px 20px; text-align: center; background: var(--panel); }
+/* 頂：名字、三個步驟（只標示現在在哪一步）、一串燈 */
+.mast { background: var(--field); }
+.bar { max-width: 1360px; margin: 0 auto; padding: 12px var(--gutter) 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+.bar::after { content: ''; flex: 1 1 260px; }
+.brand { flex: 1 1 260px; display: flex; align-items: center; gap: 12px; }
+.brand svg { flex: none; display: block; }
+h1 { margin: 0; font-size: 24px; letter-spacing: .08em; }
+.steps { min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; align-items: center; gap: clamp(4px, calc((100vw - 300px) / 5), 8px); }
+.steps li { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: clamp(4px, calc((100vw - 300px) / 5), 8px); min-height: 44px; white-space: nowrap; color: var(--dim); font-size: 17px; }
+.steps li + li::before { content: ''; flex: 0 1 20px; min-width: 6px; border-top: 2px dashed var(--edge); }
+.steps .num { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--soft); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; line-height: 1; }
+.steps li[aria-current=step] { color: var(--ink); font-weight: 700; }
+.steps li[aria-current=step] .num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li.done .num { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.lights { display: block; }
+
+/* 每一步：左邊照片，右邊卡片；窄的時候卡片排到下面。卡片 480 px：成品的 QR code（最大 300 px）旁邊放得下「取消」 */
+main { max-width: 1360px; margin: 0 auto; padding: 16px var(--gutter) 24px; }
+.screen { display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px 28px; }
+.stage { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px; container: stage / inline-size; }
+.card { flex: 1 1 480px; max-width: 480px; min-width: 0; margin: 0 auto; padding: 22px; border-radius: 18px; background: var(--paper); color: var(--paper-ink); display: flex; flex-direction: column; gap: 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.card .row { margin-top: 0; }
+.card .msg { margin: 0; }
+/* 沒有字的訊息不佔位置（用負的邊距抵掉間隔，不用 display: none：讀屏軟體才念得到之後出現的字） */
+.card .msg:empty, .card #note2:empty { min-height: 0; margin-top: -18px; }
+.card .dim { color: var(--paper-dim); }
+.card .msg.bad { color: var(--paper-bad); }
+.card .msg.wait { color: var(--paper-wait); }
+.card button, .card .btn { background: #fff; border-color: var(--paper-line); color: var(--paper-ink); }
+.card .go { background: var(--accent); border-color: var(--accent); color: #fff; }
+.card :focus-visible { outline-color: #1d3d8f; }
+/* 還沒放照片：卡片沒有底色，只剩下面一行字 */
+#s1:not(.has) .card { flex-basis: 100%; max-width: none; padding: 0; background: none; box-shadow: none; color: var(--ink); }
+#s1:not(.has) .card .msg.bad { color: var(--bad); }
+#s1:not(.has) .card .msg.wait { color: var(--gold); }
+
+/* 第一步：合照的小圖與「加一位」、提示、放照片的框、照片 */
+.strip { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+.strip:not(:has(> :not([hidden]))) { display: none; }
+.team { display: flex; flex-wrap: wrap; gap: 12px; }
+.team button { position: relative; flex-direction: column; gap: 4px; min-width: 96px; padding: 5px 5px 3px; border: 2px solid var(--line); background: var(--field); color: var(--dim); font-weight: 400; line-height: 1.3; }
+.team button[aria-current=true] { border-color: var(--gold); color: var(--ink); font-weight: 700; }
+.team canvas { display: block; height: 64px; width: auto; max-width: 112px; border-radius: 7px; object-fit: cover; }
+.team button::after { content: ''; position: absolute; top: 9px; right: 9px; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='11' fill='%23f2c46d'/%3E%3Cellipse cx='11' cy='11' rx='4.2' ry='5.5' fill='none' stroke='%232a1d05' stroke-width='2'/%3E%3C/svg%3E") no-repeat center / contain; }
+.team button.done::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='11' fill='%232f6b45'/%3E%3Cpath d='M6 11.5l3.3 3.3L16 8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#add { border: 2px dashed var(--soft); }
+#add::before { content: ''; flex: none; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cpath d='M13 4v18M4 13h18' stroke='%23f2c46d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / contain; }
+.team:not([hidden]) + #add { flex-direction: column; gap: 4px; min-width: 96px; }
+.hint { min-height: 1.55em; color: var(--dim); word-break: keep-all; text-wrap: balance; }
+#s1:not(.has) .hint { display: none; }
+.hint.first { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 18px; font-weight: 700; }
+.hint.first::before { content: ''; flex: none; width: 26px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='7' fill='%23efd2b4'/%3E%3Cellipse cx='13' cy='13.5' rx='8.5' ry='10.5' fill='none' stroke='%23f2c46d' stroke-width='2.4'/%3E%3C/svg%3E") no-repeat center / contain; }
+.drop { min-height: min(540px, 62vh); padding: 40px 24px; border: 2px dashed var(--edge); border-radius: 16px; background: var(--well); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; }
+.drop::before { content: ''; width: 84px; height: 68px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 68'%3E%3Cg fill='none' stroke='%23bcc6de' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='3' y='12' width='62' height='50' rx='6'/%3E%3Cpath d='M3 50l18-18 14 14 10-10 20 20'/%3E%3Ccircle cx='46' cy='27' r='5'/%3E%3C/g%3E%3Cpath d='M72 4v18M63 13h18' stroke='%23f2c46d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / contain; }
+.drop:has(#qrBox:not([hidden]))::before { display: none; }
 .drop.over { border-color: var(--gold); }
-.drop .go { padding: 14px 34px; font-size: 18px; }
-.drop p { margin-top: 16px; }
-.drop #sample { margin-top: 16px; }
-.drop .row { justify-content: center; margin-top: 0; }
-#qrBox .row { margin-top: 16px; }
-#qr { display: block; margin: 0 auto; image-rendering: pixelated; }
+.drop .row { justify-content: center; gap: 14px; margin: 0; }
+#pick, #phone, #skip, #sample { min-height: 56px; padding: 0 30px; border-radius: 14px; }
+#pick, #phone { font-size: 19px; }
+#phone::before { content: ''; flex: none; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23f4efe6' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain; }
+#pickHint { word-break: keep-all; text-wrap: balance; }
+#qrBox { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+#qr { display: block; border-radius: 10px; image-rendering: pixelated; }
+/* QR code 最大 300 px；比 320 px 還窄的手機縮到放得下，不橫向捲動 */
+#qr, #outQr { max-width: 100%; height: auto !important; }
+#qrMsg { font-size: 21px; font-weight: 700; }
+#board { padding: 14px; border-radius: 16px; background: var(--field); border: 1px solid #22386b; display: flex; justify-content: center; }
+#photo { display: block; border-radius: 8px; touch-action: none; cursor: crosshair; }
 
-.work { display: flex; gap: 16px; align-items: flex-start; }
-#board { flex: 0 1 auto; min-width: 0; }
-#photo { display: block; border-radius: 10px; touch-action: none; cursor: crosshair; }
-#hint { margin-top: 10px; min-height: 1.55em; }
-.faces { flex: 0 0 244px; display: grid; gap: 10px; }
-.face { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 6px 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
-.face.sel { border-color: var(--gold); }
-.face canvas { width: 88px; height: 88px; border-radius: 8px; grid-row: 1 / span 3; align-self: start; }
-.face .top { display: flex; justify-content: space-between; align-items: center; }
-.face .who { font-weight: 700; color: var(--gold); }
-.face button { padding: 6px 12px; min-height: 40px; min-width: 44px; }
-.face .lv { display: flex; gap: 8px; }
-.face label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.face input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold); }
-.face .warn { grid-column: 1 / -1; color: var(--bad); }
+/* 第一步的卡片：每一位一張（圈的臉、拿掉、暗亮、臉被擋到），還沒圈時一個虛線的空位 */
+.faces { display: grid; gap: 10px; }
+#s1.has .faces:empty { display: flex; align-items: center; padding: 12px 14px; border: 2px dashed var(--paper-line); border-radius: 14px; }
+#s1.has .faces:empty::before { content: ''; width: 76px; height: 76px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 76'%3E%3Ccircle cx='38' cy='38' r='37' fill='%23f1e9d6'/%3E%3Cellipse cx='38' cy='38' rx='19' ry='24' fill='none' stroke='%23a8996f' stroke-width='2.5' stroke-dasharray='5 4'/%3E%3C/svg%3E") no-repeat center / contain; }
+.face { display: grid; grid-template-columns: 76px auto minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 12px 14px; border: 2px solid #e2d8c3; border-radius: 14px; background: #fff; }
+.face.sel { border-color: var(--accent); }
+.face canvas { grid-row: 1 / span 2; align-self: start; width: 76px; height: 76px; border-radius: 50%; }
+.face .top { grid-column: 2 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.face .who { font-size: 18px; font-weight: 700; color: var(--accent); }
+.face .del { flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--paper-dim); font-weight: 400; text-decoration: underline; white-space: nowrap; }
+.face .lv { grid-column: 2; display: flex; gap: 8px; }
+.face .lv button { min-height: 44px; min-width: 70px; padding: 0 12px; border-radius: 10px; border-color: #d8cdb4; background: var(--paper); gap: 6px; }
+.face .lv button::before { content: ''; flex: none; width: 16px; height: 16px; background: no-repeat center / contain; }
+.face .darker::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z' fill='none' stroke='%233b2a1a' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.face .lighter::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%233b2a1a' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/%3E%3C/g%3E%3C/svg%3E"); }
+.face label { grid-column: 3; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.face input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.face .warn { grid-column: 1 / -1; color: var(--paper-bad); }
+.face .warn:empty { display: none; }
+@media (max-width: 460px) {      /* 窄的手機：暗、亮和「臉被擋到」放不進同一行，分兩行 */
+  .face { grid-template-columns: 76px minmax(0, 1fr); }
+  .face canvas { grid-row: 1 / span 3; }
+  .face label { grid-column: 2; }
+}
+#row1 { flex-wrap: nowrap; margin-top: auto; }
+#row1 button { flex: 1 1 0; min-height: 54px; padding: 0 16px; }
+#next { flex-grow: 1.6; font-size: 19px; }
 
-.shoot { display: flex; gap: 24px; align-items: flex-start; }
-.print { position: relative; flex: 0 1 auto; min-width: 0; margin: 0; padding: 10px; border-radius: 6px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); max-width: 100%; }
-.print canvas, .print img { display: block; width: 100%; height: auto; max-height: 68vh; object-fit: contain; }
+/* 第二步：預覽（白邊的相片）、下面選地點；卡片裡選風格、衣服、勾選，最下面拍照 */
+.print { --room: calc(100vh - 300px); position: relative; width: 100%; max-width: min(880px, calc(min(68vh, var(--room)) * 1.5 + 24px)); margin: 0 auto; padding: 12px 12px 14px; border-radius: 6px; background: #fff; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
+.print canvas, .print img { display: block; width: 100%; height: auto; max-height: min(68vh, var(--room)); object-fit: contain; }
+main:has(> #banner:not([hidden])) .print { --room: calc(100vh - 360px); }      /* 上面有「試產」那一條時預覽小一點，「拍照」才不用捲 */
 .print.wait canvas { filter: saturate(.35) brightness(.7); }
 .print #pad { touch-action: none; cursor: crosshair; }
 #ring { position: absolute; left: 0; top: 0; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .75); pointer-events: none; }
 .print #loupe { position: absolute; top: 16px; width: min(200px, 28vw); height: min(200px, 28vw); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 12px rgba(0, 0, 0, .55); pointer-events: none; }
-.side { flex: 0 0 300px; min-width: 0; }
-.side .row { margin-top: 0; }
-.side .row + .msg { margin-top: 10px; }
-.side .go { padding: 12px 30px; font-size: 18px; }
-#note2 { margin: 2px 0 14px; }
-#outBox { margin: 0 0 14px; }
-#outQr { display: block; image-rendering: pixelated; }
-#outBox p { margin-top: 8px; }
-#outBox .row { margin-top: 10px; }
-#tools .chips { margin: 0; }
-.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-.places button { padding: 0 0 6px; overflow: hidden; line-height: 1.35; }
+#s2.pick .print::after { content: '預覽'; position: absolute; left: 24px; top: 24px; padding: 2px 12px; border-radius: 999px; background: var(--night); color: var(--ink); font-size: 16px; font-weight: 700; pointer-events: none; }
+.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@container stage (min-width: 720px) { .places { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.places::before { content: '地點'; grid-column: 1 / -1; font-weight: 700; letter-spacing: .14em; color: var(--dim); }
+.places button { display: block; min-height: 0; padding: 0 0 6px; overflow: hidden; border: 2px solid #e2d8c3; border-radius: 10px; background: #fff; color: var(--paper-ink); font-weight: 400; line-height: 1.3; text-align: center; }
 .places img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; margin-bottom: 6px; }
-.places button[aria-checked=true] { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.chips button { padding: 10px 13px; }
+.places button[aria-checked=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--accent); font-weight: 700; }
+#s2.done .card::before { content: '拍好了'; padding-left: 36px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4Z' fill='%23d9a441'/%3E%3C/svg%3E") no-repeat left center / 26px 26px; font-size: 24px; font-weight: 700; line-height: 1.4; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { min-height: 44px; padding: 0 18px; border-radius: 999px; }
 .chips button[aria-checked=true] { border-color: var(--gold); color: var(--gold); }
-.clothes { display: grid; gap: 7px; margin-bottom: 14px; }
-.clothes .wear { display: grid; gap: 6px; }
-.clothes .top { display: flex; gap: 6px; align-items: center; color: var(--dim); }
-.clothes select { width: 100%; min-height: 40px; padding: 7px 10px; }
-/* 色點：看起來 28 px，按得到 40 px；上下多出來的用負的邊距收回 */
-.dots { display: flex; margin: -6px 0; }
-.dots button { position: relative; width: 40px; height: 40px; min-height: 0; padding: 0; border: 8px solid transparent; border-radius: 50%; background-clip: padding-box; }
-.dots button::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.card .chips button[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#styles::before, #poses::before, #clothes::before { flex: 0 0 100%; grid-column: 1 / -1; font-weight: 700; letter-spacing: .14em; color: var(--paper-dim); }
+#styles::before { content: '風格'; }
+#poses::before { content: '坐法'; }
+#clothes::before { content: '衣服'; }
+.clothes { display: grid; gap: 10px; }
+.clothes .wear { display: grid; gap: 8px; }
+.clothes .top { display: flex; flex-wrap: wrap; gap: 14px 8px; align-items: center; color: var(--paper-dim); }
+.clothes select { width: 100%; min-height: 44px; padding: 0 8px; border: 1.5px solid #d8cdb4; border-radius: 10px; background: #fff; color: var(--paper-ink); }
+/* 色點：看起來 24 px，按得到 44 px；上下多出來的用負的邊距收回 */
+.dots { display: flex; margin: -7px 0; }
+.dots button { position: relative; width: 44px; height: 44px; min-height: 0; padding: 0; border: 10px solid transparent; border-radius: 50%; background-clip: padding-box; }
+.dots button::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 1px #b9ab8c; }
 .dots button:focus-visible { outline-offset: -2px; }
-.dots button[aria-checked=true]::after { box-shadow: 0 0 0 2px var(--gold); }
-/* 「頭飾」的勾：靠右；和色點一樣，按得到 40 px 高 */
-.clothes .top label { display: flex; gap: 6px; align-items: center; min-height: 40px; margin: -6px 0 -6px auto; cursor: pointer; }
-.clothes .top input { width: 18px; height: 18px; accent-color: var(--gold); }
-.opts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 14px; }
-.opts label, .tick { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-.opts input[type=checkbox], .tick input { width: 18px; height: 18px; accent-color: var(--gold); }
-.opts .chips { flex: 0 0 100%; margin: 0; padding-left: 80px; }
-select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); min-width: 0; }
+.dots button[aria-checked=true]::after { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent); }
+/* 「頭飾」的勾：靠右；和色點一樣，按得到 44 px 高 */
+.clothes .top label { display: flex; gap: 6px; align-items: center; min-height: 44px; margin: -7px 0 -7px auto; color: var(--paper-ink); cursor: pointer; }
+.clothes .top input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
+.opts label, .tick { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.opts input[type=checkbox], .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
+.card .opts input[type=checkbox] { accent-color: var(--accent); }
+#skinMode { flex: 0 0 100%; gap: 6px; padding-left: 26px; }
+#skinMode button { padding: 0 12px; }
+#save { width: 100%; min-height: 56px; font-size: 19px; }
+#save::before { content: ''; flex: none; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
+#send { width: 100%; min-height: 52px; font-size: 17px; }
+#send::before { content: ''; flex: none; width: 20px; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%233b2a1a' stroke-width='2' stroke-linecap='round'%3E%3Crect x='6' y='2' width='12' height='20' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain; }
+#outBox { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px; border: 1.5px solid #e2d8c3; border-radius: 14px; background: #fff; }
+#outQr { display: block; flex: none; image-rendering: pixelated; }
+#outBox .say { flex: 1 1 84px; display: flex; flex-direction: column; gap: 8px; }
+#outBox p { color: var(--paper-ink); font-weight: 700; word-break: keep-all; text-wrap: balance; }
+#outStop { align-self: flex-start; min-height: 44px; border-radius: 10px; white-space: nowrap; }
+#tools { gap: 10px; }
+#tools::before { content: '塗掉'; flex: 0 0 100%; font-weight: 700; letter-spacing: .14em; color: var(--paper-dim); }
+#brush { gap: 6px; }
+#brush button { min-width: 56px; padding: 0 14px; }
+#undo { min-height: 44px; border-radius: 10px; }
+#erased { flex: 1 0 100%; min-height: 54px; font-size: 19px; }
+.pair { display: flex; gap: 10px; }
+.pair button { flex: 1 1 0; }
+.end { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.end button { flex: 1 1 0; min-height: 54px; }
+#back { flex: none; }
+#shoot { flex: 1 1 auto; font-size: 19px; }
+#shoot::before { content: ''; flex: none; width: 22px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 8h4l2-3h6l2 3h4v11H3z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain; }
+#s2.done .end { gap: 4px 18px; }
+#s2.done .end button { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--paper-dim); font-weight: 400; text-decoration: underline; }
+.pair:not(:has(> :not([hidden]))), .end:not(:has(> :not([hidden]))) { display: none; }
 
-.foot { margin-top: 28px; text-align: right; }
+/* 最下面：生成過程 */
+.foot { margin-top: 12px; display: flex; justify-content: flex-end; }
 #org { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 8px; }
 #orgBody p { margin: 6px 0; }
 #orgBody .chips { margin: 10px 0 4px; }
+h2 { margin: 18px 0 8px; font-size: 18px; color: var(--gold); }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
 .three figure { margin: 0; }
 .three canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--field); }
@@ -122,15 +232,15 @@ th, td { padding: 5px 12px 5px 0; text-align: left; vertical-align: top; white-s
 td.wrap { white-space: normal; min-width: 260px; }
 th { color: var(--dim); font-weight: 400; }
 
+@media (max-width: 900px) {
+  .bar::after { display: none; }
+}
 @media (max-width: 860px) {
-  .work { flex-direction: column; }
-  #board { width: 100%; }
-  .faces { flex: none; width: 100%; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); }
-  .shoot { flex-direction: column; }
-  .print { align-self: center; }
-  .side { flex: none; width: 100%; }
   .three { grid-template-columns: minmax(0, 1fr); }
-  .drop { padding: 44px 16px; }
+}
+@media (max-width: 480px) {
+  .drop { padding: 32px 14px; }
+  .card { padding: 18px 14px; }
 }
 </style>
 <script src="photo-core.js"></script>
@@ -147,85 +257,109 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
 </script>
 </head>
 <body>
+<header class="mast">
+  <div class="bar">
+    <div class="brand">
+      <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect x="3" y="12" width="36" height="25" rx="6" fill="#f4efe6"/><path d="M14 12l3-5h8l3 5Z" fill="#f4efe6"/><circle cx="21" cy="24" r="8.5" fill="#0c1630"/><circle cx="21" cy="24" r="5" fill="#f2c46d"/><path d="M35 2l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4Z" fill="#f2c46d"/></svg>
+      <h1>聖誕村攝影師</h1>
+    </div>
+    <ol id="steps" class="steps" aria-label="步驟">
+      <li aria-current="step"><span class="num">1</span>照片</li>
+      <li><span class="num">2</span>場景</li>
+      <li><span class="num">3</span>成品</li>
+    </ol>
+  </div>
+  <svg class="lights" width="100%" height="18" aria-hidden="true"><defs><pattern id="phLights" width="96" height="18" patternUnits="userSpaceOnUse"><path d="M0 2Q24 16 48 2Q72 16 96 2" fill="none" stroke="#33497f" stroke-width="1.5"/><circle cx="24" cy="11" r="3.2" fill="#f2c46d"/><circle cx="72" cy="11" r="3.2" fill="#e0675a"/></pattern></defs><rect width="100%" height="18" fill="url(#phLights)"/></svg>
+</header>
 <main>
-  <h1>聖誕村攝影師</h1>
   <p id="banner" class="banner" hidden></p>
 
-  <section id="s1">
-    <div id="pickBox" class="drop">
-      <div id="pickBtns" class="row">
-        <button id="pick" class="go" type="button">選照片</button>
-        <button id="phone" class="go" type="button" hidden>用手機傳</button>
+  <section id="s1" class="screen">
+    <div class="stage">
+      <div class="strip">
+        <div id="team" class="team" role="group" aria-label="要合成的照片" hidden></div>
+        <button id="add" type="button" hidden>加一位</button>
       </div>
-      <p id="pickHint" class="dim">也可以拖進來，或按 Ctrl+V 貼上</p>
-      <button id="sample" type="button" hidden>用範例照片</button>
-      <div id="qrBox" hidden>
-        <canvas id="qr" role="img" aria-label="QR code" hidden></canvas>
-        <p id="qrMsg" role="status"></p>
-        <div class="row"><button id="qrStop" type="button">取消</button></div>
+      <p id="hint" class="hint"></p>
+      <div id="pickBox" class="drop">
+        <div id="pickBtns" class="row">
+          <button id="pick" class="go" type="button">選照片</button>
+          <button id="phone" class="alt" type="button" hidden>用手機傳</button>
+          <button id="skip" type="button" hidden>不加了</button>
+        </div>
+        <p id="pickHint" class="dim">也可以拖進來，或按 Ctrl+V 貼上</p>
+        <button id="sample" type="button" hidden>用範例照片</button>
+        <div id="qrBox" hidden>
+          <canvas id="qr" role="img" aria-label="QR code" hidden></canvas>
+          <p id="qrMsg" role="status"></p>
+          <div class="row"><button id="qrStop" type="button">取消</button></div>
+        </div>
+      </div>
+      <div id="work" class="work" hidden>
+        <div id="board">
+          <canvas id="photo" tabindex="0" aria-label="照片。在臉上拉橢圓圈臉；方向鍵移動、加減號調大小、Delete 拿掉；虛線框住整個人，拉四個角或下緣"></canvas>
+        </div>
       </div>
     </div>
-    <div id="work" class="work" hidden>
-      <div id="board">
-        <canvas id="photo" tabindex="0" aria-label="照片。在臉上拉橢圓圈臉；方向鍵移動、加減號調大小、Delete 拿掉；虛線框住整個人，拉四個角或下緣"></canvas>
-        <p id="hint" class="dim"></p>
-      </div>
+    <div class="card">
       <div id="faces" class="faces"></div>
-    </div>
-    <p id="msg1" class="msg" role="status"></p>
-    <div id="row1" class="row" hidden>
-      <button id="pick2" type="button">換照片</button>
-      <button id="next" class="go" type="button" disabled>下一步</button>
+      <p id="msg1" class="msg" role="status"></p>
+      <div id="row1" class="row" hidden>
+        <button id="pick2" type="button">換照片</button>
+        <button id="next" class="go" type="button" disabled>下一步</button>
+      </div>
     </div>
   </section>
 
-  <section id="s2" hidden>
-    <div class="shoot">
+  <section id="s2" class="screen" hidden>
+    <div class="stage">
       <figure id="print" class="print">
         <canvas id="frame"></canvas>
         <span id="ring" hidden></span>
         <canvas id="loupe" width="200" height="200" aria-hidden="true" hidden></canvas>
       </figure>
-      <div class="side">
-        <div id="places" class="places" role="radiogroup" aria-label="地點" hidden></div>
-        <div id="styles" class="chips" role="radiogroup" aria-label="風格" hidden></div>
-        <div id="poses" class="chips" role="radiogroup" aria-label="坐法" hidden></div>
-        <div id="clothes" class="clothes" hidden></div>
-        <div id="opts" class="opts" hidden>
-          <label><input id="beauty" type="checkbox"> 美顏</label>
-          <label><input id="skin" type="checkbox"> 膚色校正</label>
-          <div id="skinMode" class="chips" role="radiogroup" aria-label="膚色校正" hidden>
-            <button type="button" role="radio" data-mode="orig" aria-checked="true">回到原照</button>
-            <button type="button" role="radio" data-mode="lighter" aria-checked="false">再淡一點</button>
-          </div>
+      <div id="places" class="places" role="radiogroup" aria-label="地點" hidden></div>
+    </div>
+    <div class="card">
+      <div id="styles" class="chips" role="radiogroup" aria-label="風格" hidden></div>
+      <div id="poses" class="chips" role="radiogroup" aria-label="坐法" hidden></div>
+      <div id="clothes" class="clothes" hidden></div>
+      <div id="opts" class="opts" hidden>
+        <label><input id="beauty" type="checkbox"> 美顏</label>
+        <label><input id="skin" type="checkbox"> 膚色校正</label>
+        <div id="skinMode" class="chips" role="radiogroup" aria-label="膚色校正" hidden>
+          <button type="button" role="radio" data-mode="orig" aria-checked="true">回到原照</button>
+          <button type="button" role="radio" data-mode="lighter" aria-checked="false">再淡一點</button>
         </div>
-        <div class="row">
-          <button id="shoot" class="go" type="button">拍照</button>
-          <button id="cancel" type="button" hidden>取消</button>
-          <a id="save" class="btn go" download="聖誕村紀念照.jpg" hidden>下載</a>
-          <button id="send" type="button" hidden>傳到手機</button>
-          <button id="erase" type="button" hidden>塗掉</button>
-          <button id="more" type="button" hidden>再拍一張</button>
-        </div>
-        <div id="tools" class="row" hidden>
-          <div id="brush" class="chips" role="radiogroup" aria-label="筆的粗細">
-            <button type="button" role="radio" data-size="thin" aria-checked="true">細</button>
-            <button type="button" role="radio" data-size="wide" aria-checked="false">粗</button>
-          </div>
-          <button id="undo" type="button" disabled>復原</button>
-          <button id="erased" class="go" type="button">好了</button>
-        </div>
-        <p id="msg2" class="msg" role="status"></p>
-        <p id="note2" class="dim"></p>
-        <div id="outBox" hidden>
-          <canvas id="outQr" role="img" aria-label="QR code" hidden></canvas>
+      </div>
+      <a id="save" class="btn go" download="聖誕村紀念照.jpg" hidden>下載</a>
+      <button id="send" type="button" hidden>傳到手機</button>
+      <p id="msg2" class="msg" role="status"></p>
+      <p id="note2" class="dim"></p>
+      <div id="outBox" hidden>
+        <canvas id="outQr" role="img" aria-label="QR code" hidden></canvas>
+        <div class="say">
           <p class="dim">用手機掃，存下照片</p>
           <div class="row"><button id="outStop" type="button">取消</button></div>
         </div>
-        <div class="row">
-          <button id="back" type="button">上一步</button>
-          <button id="pick3" type="button" hidden>換照片</button>
+      </div>
+      <div id="tools" class="row" hidden>
+        <div id="brush" class="chips" role="radiogroup" aria-label="筆的粗細">
+          <button type="button" role="radio" data-size="thin" aria-checked="true">細</button>
+          <button type="button" role="radio" data-size="wide" aria-checked="false">粗</button>
         </div>
+        <button id="undo" type="button" disabled>復原</button>
+        <button id="erased" class="go" type="button">好了</button>
+      </div>
+      <div class="pair">
+        <button id="erase" type="button" hidden>塗掉</button>
+        <button id="more" type="button" hidden>再拍一張</button>
+      </div>
+      <div class="end">
+        <button id="back" type="button">上一步</button>
+        <button id="pick3" type="button" hidden>換照片</button>
+        <button id="cancel" type="button" hidden>取消</button>
+        <button id="shoot" class="go" type="button">拍照</button>
       </div>
     </div>
   </section>
@@ -266,13 +400,15 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
    - 成品上多出來的東西可以自己塗掉（12/13 定）：塗到的地方換回標準背景，臉不能塗；在這台電腦上算，不連網、不花錢。
    - 檢查員裡有一個放大檢查（12/13 定）：把頭、手、腳放大，和送出前、空的背景並排，逐項看。它比較貴、要等比較久，主辦人可以關掉（只管這次開著的頁面）。
    - 畫面上不寫「主辦人」「檢查員」「Agent」（12/14 定）：主辦人那一塊叫「生成過程」，檢查員叫「某某評估」「最終審查」（名字都在 CHECK_ZH）。註解照舊。
+   - 合照（12/15 定）：幾個人各放一張自己的照片（選檔，或各掃一次 QR code），各自圈臉、拉框，按「下一步」拼成一張（photo-bg.js 的 merge），之後和一張合照一樣拍，每張臉貼回各自的原照。
+     最多 3 張、3 位。有人的照片貼著頭頂或鞋底裁時，拼好的照片有地方沒有照片：送出前換成背景，不送灰色。成品交給每一支傳過照片的手機。
    - 瀏覽器儲存只放一個數字（這台電腦拍了幾張）。
    - 產圖失敗不自動重送（重送可能重複算錢）；自動重拍只在檢查不合格時、最多 1 次（流程圖管）。 */
 (function () {
   'use strict';
-  const VERSION = '23';
+  const VERSION = '25';
   const WEB = true;   // 網路版（tools/make-web-pack.py 改成 true）：不讀金鑰檔，只認網址後面的票
-  const NEED = { core: '5', bg: '6', sit: '1', prompts: '11', graph: '10', drop: '3' };   // 旁邊的檔要是這幾版（photo-drop.js 少了或版本不對，只是沒有「用手機傳」與「傳到手機」）
+  const NEED = { core: '5', bg: '7', sit: '1', prompts: '11', graph: '10', drop: '4' };   // 旁邊的檔要是這幾版（photo-drop.js 少了或版本不對，只是沒有「用手機傳」與「傳到手機」）
   const P0 = window.__ph0 || { before: Object.getOwnPropertyNames(window), ev: 'none' };
   const Core = window.PhotoCore, Bg = window.PhotoBg, Sit = window.PhotoSit, Prompts = window.PhotoPrompts, Graph = window.PhotoGraph;
   const Lib = window.PhotoGraphLib || null;
@@ -296,6 +432,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     model: 'gpt-image-2.6-sunburst', quality: 'medium',   // 正式拍照固定用 Sunburst（12/11 定）；品質還沒定，先照 12/10 第 8 版
     places: ['hall', 'street', 'room', 'lane', 'hill', 'gate'], styles: ['real', 'vintage', 'anime'],      // 開放的地點與風格（背景檔：backgrounds/<地點>-<風格>.js）
     maxFaces: 6,
+    mergeMax: 3, mergePixels: 12.5e6,                     // 合照：最多幾張照片（也是最多幾位）；每張照片最多幾個畫素（幾張要一起放在記憶體裡，收小一點）
     maxPixels: 24e6, maxSide: 6000, minSide: 320,         // 照片太大先縮、太小不收
     shootTimeoutMs: 240000,
     againEveryMs: 4000, againUntilMs: 160000,             // 帶票的請求斷線了：隔多久回去問函式一次、問到請求送出後多久為止（函式自己最多等 OpenAI 140 秒）
@@ -309,6 +446,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   };
   if (DEMO && DEMO.styles) CFG.styles = DEMO.styles.slice();
   if (TK) { CFG.maxPixels = 12.5e6; CFG.maxSide = 4096; }   // 手機的畫布比電腦小（iPhone 一張大約 1,670 萬畫素）：照片縮小一點；常見的 4032×3024 不用縮
+  if (TK) CFG.mergePixels = 6e6;                            // 手機上的合照：每張收到 600 萬畫素（沒在手機上量過記憶體，先收小）
   // 試產（主辦人用）：網址最後加 ?trial，改用 Flare、低品質，畫面上方會標出來。畫面上沒有地方可以選；同事雙擊開的不會有。
   const TRIAL = !DEMO && /[?&]trial(?:[=&]|$)/.test(location.search);
   if (TRIAL) { CFG.model = 'gpt-image-2.6-flare'; CFG.quality = 'low'; }
@@ -446,6 +584,13 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     url: '', blob: null, tips: [], rec: null, notes: null, heavy: null, sent: null, view: 0,
     fin: null                             // 交付的那張成品：{ img, place, style, faces（每張臉的橢圓，塗掉時不能塗） }；沒換好背景的是 null，不能塗
   };
+  // 合照：幾張照片各自圈臉，拼成一張再拍。
+  //   cur < 0：一張照片的流程（和以前一樣）。按了「加一位」以後，list 是每一張照片的資料 { src, sx, W, H, faces, edge, added, from, phoneId }，cur 是畫面上那一張；
+  //     畫面上那一張的資料平常在 S，要用 list 前先存回去（members）。還沒放照片的那一格是 null，只有畫面上那一格可以是 null。
+  //   on：按了「下一步」，S 換成拼好的那一張（之後和一張合照一樣）；「上一步」拆回去。info：怎麼拼的（進「複製結果」）；ids：傳過照片的手機（那幾個時段的編號）；
+  //     holes：拼好的照片裡沒有照片的地方（有人的照片貼著頭頂或鞋底裁），送出前換成背景。
+  const M = { list: [], cur: -1, on: false, info: null, ids: [], holes: [] };
+  const teamOn = () => M.cur >= 0 && !M.on;                  // 正在一張一張圈（還沒拼）
   const ASPECT = Core.ELL[1] / Core.ELL[2];                 // 圈的橢圓：寬÷高固定，和貼回用的橢圓同一個形狀
   const DEFAULT_CLOTHES = Object.keys(Prompts.CLOTHES)[0];
   const PV = 176;                                           // 每張臉放大預覽的邊長（畫布像素）
@@ -575,8 +720,9 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   }
   // 照片太大時要縮成多大（不用縮就是原來的大小）
   function sizeOf(w, h) {
-    if (!(w * h > CFG.maxPixels || Math.max(w, h) > CFG.maxSide)) return [w, h];
-    const k = Math.min(CFG.maxSide / Math.max(w, h), Math.sqrt(CFG.maxPixels / (w * h)));
+    const cap = teamOn() ? Math.min(CFG.maxPixels, CFG.mergePixels) : CFG.maxPixels;      // 合照的每一張收小一點
+    if (!(w * h > cap || Math.max(w, h) > CFG.maxSide)) return [w, h];
+    const k = Math.min(CFG.maxSide / Math.max(w, h), Math.sqrt(cap / (w * h)));
     return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
   }
   // 解開一張照片：回 { src（可以畫到畫布上）, w, h（要用的大小；太大的是縮小後的）, done（用完叫它）}。解不開就丟錯
@@ -630,6 +776,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     S.phoneId = S.from === 'phone' && typeof phoneId === 'string' ? phoneId : '';
   }
   function setPhoto(c) {
+    if (M.on) dropAll();             // 拼好以後放新的照片：合照整個重來
     freePhoto();
     S.src = c; S.sx = c.getContext('2d', { willReadFrequently: true }); S.W = c.width; S.H = c.height;
     S.faces = []; S.sel = -1; S.edge = [null, null, null, null]; S.flash = ''; S.added = 0; S.isSample = false;
@@ -647,6 +794,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     const wait = !!PH.tok;
     $('pickBtns').hidden = wait; $('pickHint').hidden = wait || !!TK; $('qrBox').hidden = !wait;      // 帶票進來的是手機：不寫「拖進來、Ctrl+V」
     $('phone').hidden = !phoneOk();
+    $('skip').hidden = !teamOn();
   }
   function stopPhone() {
     if (PH.run) PH.run.cancel();
@@ -693,8 +841,10 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     O.mode = 'wait';
     say('msg2', '連線中…', 'wait');
     refresh2();
+    const ids = qrOnly ? [] : M.on ? M.ids : S.phoneId ? [S.phoneId] : [];
+    if (ids.length > 1) return sendMany(ids, tok);          // 合照：交給每一支傳過照片的手機
     const run = Drop.give({
-      endpoint: K.drop, pass: K.pass, blob: S.blob, id: qrOnly ? '' : S.phoneId,
+      endpoint: K.drop, pass: K.pass, blob: S.blob, id: ids[0] || '',
       onSent: () => { if (!mine()) return; O.mode = 'sent'; say('msg2', '傳到原本那支手機了'); refresh2(); },
       onQr: rows => {
         if (!mine()) return;
@@ -720,11 +870,215 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   // 換照片：有「用手機傳」時回到第一步，選檔或用手機傳都可以；沒有就照舊直接開選檔的視窗
   function restart() {
     cancelRun();
+    if (M.on) dropAll();             // 拼好以後換照片：合照整個重來
     freePhoto();
     S.faces = []; S.sel = -1; S.edge = [null, null, null, null]; S.flash = ''; S.W = S.H = 0;
     show(1);
     say('msg1', '');
     renderOrg();
+  }
+
+  // 合照的成品：交給每一支傳過照片的手機（only：交不了就算了，不各開一個 QR code）。一支都交不了，才畫一個新的 QR code
+  function sendMany(ids, tok) {
+    const mine = () => O.tok === tok, st = ids.map(() => ''), runs = [];      // st：每一支 ''（還在交）｜sent（等它來拿）｜got（拿到了）｜lost（沒來拿）｜gone（交不了）｜bad（出錯）
+    let bad = '';
+    const done = () => {
+      if (!mine() || st.some(s => !s || s === 'sent')) return;                // 還有在等的
+      const got = st.indexOf('got') >= 0, lost = st.indexOf('lost') >= 0;
+      if (!got && !lost && !bad) { O.mode = 'sent'; return startSend(); }     // 每一支都交不了（拿過了、超過時間）：改用 QR code
+      stopSend();
+      if (got) O.mode = 'got';
+      say('msg2', got ? '手機拿到了' : lost ? '' : bad, got || lost ? '' : 'bad');
+      refresh2();
+    };
+    ids.forEach((id, i) => {
+      runs.push(Drop.give({
+        endpoint: K.drop, pass: K.pass, blob: S.blob, id: id, only: true,
+        onSent: () => {
+          if (!mine()) return;
+          st[i] = 'sent'; O.mode = 'sent';
+          say('msg2', '傳到 ' + st.filter(s => s === 'sent' || s === 'got' || s === 'lost').length + ' 支手機了');
+          refresh2();
+        },
+        onGot: () => { if (!mine()) return; st[i] = 'got'; done(); },
+        onError: (kind, text) => {
+          if (!mine()) return;
+          if (kind === 'gone') st[i] = 'gone'; else if (st[i] === 'sent') st[i] = 'lost'; else { st[i] = 'bad'; if (!bad) bad = text; }
+          done();
+        }
+      }));
+    });
+    if (mine()) O.run = { cancel: () => runs.forEach(r => r.cancel()) };
+  }
+
+  // ---------- 合照 ----------
+  // 幾個人各放一張自己的照片，各自圈臉、拉框；按「下一步」拼成一張（怎麼拼在 photo-bg.js 的 merge），之後和一張合照一樣拍。最多 CFG.mergeMax 張、CFG.mergeMax 位。
+  // 「加一位」：畫面上這一張收進 M.list，畫面空出來放下一張。上面那排小圖：點了換到那一張。「不加了」：空的那一格拿掉。
+  function keep() {
+    if (teamOn()) M.list[M.cur] = S.src ? { src: S.src, sx: S.sx, W: S.W, H: S.H, faces: S.faces, edge: S.edge, added: S.added, from: S.from, phoneId: S.phoneId } : null;
+  }
+  // 每一張照片的資料（畫面上那一張先存回去）
+  function members() { keep(); return M.list; }
+  const facesOf = ms => ms.reduce((a, m) => a.concat(m ? m.faces : []), []);
+  // 前面幾張一共圈了幾位（編號接著數）、全部幾位、畫面上這一張最多圈到幾位、到上限了沒
+  const before = () => (teamOn() ? facesOf(M.list.slice(0, M.cur)).length : 0);
+  const people = () => (teamOn() ? facesOf(members()).length : S.faces.length);
+  const faceCap = () => (teamOn() ? Math.max(0, CFG.mergeMax - (people() - S.faces.length)) : CFG.maxFaces);
+  const teamFull = () => people() >= CFG.mergeMax || (teamOn() && M.list.length >= CFG.mergeMax);
+  // 畫面上這一張的資料從 S 拿下來。照片本身不釋放：還在 M.list 裡，或由呼叫的人處理
+  function detach() {
+    if (S.small) S.small.width = S.small.height = 0;
+    S.small = S.src = S.sx = null; S.W = S.H = 0;
+    S.faces = []; S.edge = [null, null, null, null]; S.sel = -1; S.added = 0; S.flash = ''; S.plan = S.drag = null;
+    S.phoneId = ''; S.from = 'file'; S.isSample = false; S.prep = null;
+  }
+  // 把 M.list 裡的一張放到畫面上（null：空的那一格）
+  function bring(m) {
+    detach();
+    if (m) { S.src = m.src; S.sx = m.sx; S.W = m.W; S.H = m.H; S.faces = m.faces; S.edge = m.edge; S.added = m.added; S.from = m.from; S.phoneId = m.phoneId; }
+    show(1);
+  }
+  // 第一張是照一張照片的上限收的：開始合照時，比合照的上限大就縮小，圈和框跟著縮
+  function slim() {
+    const z = S.src ? sizeOf(S.W, S.H) : null;
+    if (!z || (z[0] === S.W && z[1] === S.H)) return;
+    const c = document.createElement('canvas'), kx = z[0] / S.W, ky = z[1] / S.H;
+    c.width = z[0]; c.height = z[1];
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(S.src, 0, 0, z[0], z[1]);
+    S.src.width = S.src.height = 0;
+    S.src = c; S.sx = x; S.W = z[0]; S.H = z[1];
+    S.faces.forEach(f => { f.cx *= kx; f.cy *= ky; f.ry *= ky; });
+    S.edge = S.edge.map((v, i) => (v == null ? null : v * (i % 2 ? ky : kx)));
+    S.added *= ky;
+    S.prep = null;
+  }
+  // 「加一位」按得了嗎：這一張圈好了（至少一位、圈都在照片裡），而且還沒到上限
+  function canAdd() {
+    if (DEMO || M.on || S.busy || S.screen !== 1 || !S.src || !S.faces.length || teamFull()) return false;
+    return !(S.plan && S.plan.per.some(p => p.out));
+  }
+  function addOne() {
+    if (!canAdd()) return;
+    stopPhone();
+    if (M.cur < 0) { M.list = [null]; M.cur = 0; slim(); }
+    keep();
+    detach();
+    M.list.push(null); M.cur = M.list.length - 1;
+    show(1);
+    say('msg1', '');
+  }
+  // 換到另一張（src：那一張照片；不給就是最後一張）。空的那一格先拿掉；只剩一張就回到一張照片的流程
+  function swapTo(src) {
+    if (!teamOn() || S.busy) return;
+    stopPhone();
+    M.list = members().filter(Boolean);
+    if (M.list.length < 2) { const one = M.list[0] || null; M.list = []; M.cur = -1; bring(one); }
+    else { const i = M.list.findIndex(m => m.src === src); M.cur = i < 0 ? M.list.length - 1 : i; bring(M.list[M.cur]); }
+    if (!S.src) say('msg1', '');
+  }
+  // 合照整個收掉：每一張照片都釋放（畫面上那一張由 freePhoto 管）
+  function dropAll() {
+    M.list.forEach(m => { if (m && m.src !== S.src) m.src.width = m.src.height = 0; });
+    M.list = []; M.cur = -1; M.on = false; M.info = null; M.ids = []; M.holes = [];
+  }
+  const outOf = (f, m) => { const rx = f.ry * ASPECT; return f.cx - rx < 0 || f.cx + rx > m.W || f.cy - f.ry < 0 || f.cy + f.ry > m.H; };
+  // 合照放不放得下：別張都圈好了，就照拼好的樣子看每個地點。回 { g（拼法；還不能拼是 null）, block（不能往下的原因）, soft（提醒）}
+  function teamPlan() {
+    const ms = members(), no = '放不下每一位：少圈一位，或換一張照片';
+    for (let i = 0; i < ms.length; i++) {
+      if (i === M.cur) continue;
+      if (!ms[i] || !ms[i].faces.length) return { g: null, block: '第 ' + (i + 1) + ' 張還沒圈臉', soft: '' };
+      if (ms[i].faces.some(f => outOf(f, ms[i]))) return { g: null, block: '第 ' + (i + 1) + ' 張：圈不能超出照片', soft: '' };
+    }
+    if (!ms[M.cur] || !ms[M.cur].faces.length) return { g: null, block: '', soft: '' };
+    let g = null;
+    try {
+      g = Bg.merge(ms.map(m => { const heads = m.faces.map(headOfFace); return { W: m.W, H: m.H, heads: heads, box: boxNow(heads, m).box }; }), { maxPixels: CFG.maxPixels, maxSide: CFG.maxSide });
+    } catch (e) { return { g: null, block: no, soft: '' }; }
+    const hat = !!STYLE[S.style].clothes && facesOf(ms).some(f => f.hat);
+    const fits = CFG.places.map(p => (g.heads.length > Bg.PEOPLE[p] ? { ok: false, why: 'too_many', warnings: [] } : Bg.place(g.W, g.H, g.heads, g.box, p, S.style, hat)));
+    const good = fits.filter(f => f.ok);
+    if (!good.length) return { g: g, block: fits[0].why === 'too_close' ? '拍得太近，換一張遠一點的照片' : no, soft: '' };
+    return { g: g, block: '', soft: good.every(f => f.warnings.some(w => w.code === 'small_photo')) ? '照片偏小，拍出來可能會糊' : '' };
+  }
+  // 下一步：照 merge 的拼法把每一張畫到同一張畫布上，換進 S；之後就是一張合照。沒有照片的地方先塗灰色（送出前換成背景，預覽不畫）
+  function join() {
+    const T = teamPlan(), g = T.g;
+    if (!g || T.block) return refresh1(false);
+    const ms = members(), c = document.createElement('canvas');
+    c.width = g.W; c.height = g.H;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = 'rgb(128, 128, 128)';
+    x.fillRect(0, 0, g.W, g.H);
+    x.imageSmoothingQuality = 'high';
+    g.parts.forEach((p, i) => {
+      const d = p.dst;
+      x.save();
+      x.beginPath(); x.rect(d[0], d[1], d[2] - d[0], d[3] - d[1]); x.clip();
+      x.setTransform(p.s, 0, 0, p.s, p.ax, p.ay);        // 和臉的座標用同一個換算，圈才對得上
+      x.drawImage(ms[i].src, 0, 0);
+      x.restore();
+    });
+    const faces = [], ids = [];
+    ms.forEach((m, i) => {
+      const p = g.parts[i];
+      m.faces.forEach(f => faces.push({ cx: p.ax + f.cx * p.s, cy: p.ay + f.cy * p.s, ry: f.ry * p.s, step: f.step, occ: f.occ, clothes: f.clothes, hat: f.hat, of: f }));
+      if (m.from === 'phone' && m.phoneId && ids.indexOf(m.phoneId) < 0) ids.push(m.phoneId);
+    });
+    const phones = ms.filter(m => m.from === 'phone').length;
+    detach();
+    S.src = c; S.sx = x; S.W = g.W; S.H = g.H; S.faces = faces; S.edge = g.box.slice();
+    S.from = phones === ms.length ? 'phone' : phones ? 'mixed' : 'file';
+    M.on = true; M.ids = ids; M.holes = g.holes.map(q => q.slice());
+    M.info = { photos: ms.length, mode: g.mode, size: [g.W, g.H], s: g.parts.map(p => r4(p.s)), gaps: g.parts.map(p => p.gap.slice()), faces: ms.map(m => m.faces.length) };
+    S.plan = planNow();
+    if (!S.plan || !S.plan.good.length) { unjoin(); S.flash = '放不下每一位：少圈一位，或換一張照片'; return refresh1(false); }
+    show(2);
+  }
+  // 上一步：拆回一張一張，回到按「下一步」前畫面上的那一張。第二步選的衣服、頭飾記回各自的照片
+  function unjoin() {
+    S.faces.forEach(f => { if (f.of) { f.of.clothes = f.clothes; f.of.hat = f.hat; } });
+    const c = S.src;
+    detach();
+    if (c) c.width = c.height = 0;
+    M.on = false; M.info = null; M.ids = []; M.holes = [];
+    bring(M.list[M.cur]);
+  }
+  // 上面那排小圖：每一張照片一顆，點了換到那一張。照片沒換就不重建（焦點才留在按的那一顆）
+  const THUMBS = new WeakMap();          // 照片 → 小圖
+  let teamKey = [];
+  function thumbOf(src) {
+    let t = THUMBS.get(src);
+    if (!t) {
+      t = document.createElement('canvas');
+      t.height = 112; t.width = Math.max(1, Math.round(112 * src.width / src.height));
+      const x = t.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(src, 0, 0, t.width, t.height);
+      THUMBS.set(src, t);
+    }
+    return t;
+  }
+  function drawTeam() {
+    const box = $('team'), srcs = (teamOn() ? members() : []).map(m => (m ? m.src : null));
+    box.hidden = !srcs.some(Boolean);
+    if (srcs.length !== teamKey.length || srcs.some((s, i) => s !== teamKey[i])) {
+      teamKey = srcs;
+      box.textContent = '';
+      srcs.forEach((src, i) => {
+        if (!src) return;
+        const b = el('button', { type: 'button', 'aria-label': '第 ' + (i + 1) + ' 張' }, thumbOf(src));
+        b.appendChild(el('span', null, '第 ' + (i + 1) + ' 張'));
+        b.addEventListener('click', () => { if (S.src !== src) swapTo(src); });
+        box.appendChild(b);
+      });
+    }
+    let k = 0;
+    srcs.forEach((src, i) => { if (src) box.children[k++].setAttribute('aria-current', String(i === M.cur)); });
+    k = 0;
+    srcs.forEach((src, i) => { if (src) box.children[k++].classList.toggle('done', M.list[i].faces.length > 0); });      // 右上角：圈好臉的打勾，還沒圈的畫一個圈
   }
 
   // ---------- 圈臉 ----------
@@ -755,14 +1109,15 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     return S.faces.map((f, i) => clamp(auto[i] * Math.pow(CFG.gainStep, f.step), Core.GAIN_MIN, Core.GAIN_MAX));
   }
   // 框住整群人的虛線框：照圈臉推（photo-bg.js 的 bodyBox），使用者拉過的那幾邊照他的；圈的臉一定在框裡、框不出照片
-  function boxNow(heads) {
-    const b = Bg.bodyBox(S.W, S.H, heads), hand = S.edge.some(v => v != null);
-    S.edge.forEach((v, i) => { if (v != null) b[i] = v; });
-    S.faces.forEach(f => {
+  function boxNow(heads, m) {
+    m = m || S;                      // m：合照裡的另一張照片；不給就是畫面上這一張
+    const b = Bg.bodyBox(m.W, m.H, heads), hand = m.edge.some(v => v != null);
+    m.edge.forEach((v, i) => { if (v != null) b[i] = v; });
+    m.faces.forEach(f => {
       const rx = f.ry * ASPECT;
       b[0] = Math.min(b[0], f.cx - rx); b[1] = Math.min(b[1], f.cy - f.ry); b[2] = Math.max(b[2], f.cx + rx); b[3] = Math.max(b[3], f.cy + f.ry);
     });
-    return { box: [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(S.W, b[2]), Math.min(S.H, b[3])], hand: hand };
+    return { box: [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(m.W, b[2]), Math.min(m.H, b[3])], hand: hand };
   }
   // 有人要戴頭飾：照片上緣要多留一點
   const anyHat = () => !!STYLE[S.style].clothes && S.faces.some(f => f.hat);
@@ -793,8 +1148,9 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
 
   function layout() {
     if (!S.src || S.screen !== 1) return;
-    const side = window.matchMedia('(max-width: 860px)').matches ? 0 : 260;      // 旁邊那一欄卡片 244＋間隔 16
-    const cv = $('photo'), availW = Math.max(200, $('work').clientWidth - side), maxH = Math.max(260, Math.round(window.innerHeight * 0.62));
+    const bs = getComputedStyle($('board')), pad = parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight);      // 照片外面那一圈深色的框
+    const room = window.innerHeight - ($('board').getBoundingClientRect().top + window.scrollY) - parseFloat(bs.paddingTop) - parseFloat(bs.paddingBottom) - 24;      // 照片底下到視窗底（24 是頁面底下的空白）
+    const cv = $('photo'), availW = Math.max(200, $('board').clientWidth - pad), maxH = Math.max(260, Math.min(Math.round(window.innerHeight * 0.6), Math.round(room)));      // 上面多了一條頂，有合照的小圖或「試產」那一條時再小一點：「下一步」不用捲就看得到
     const k = Math.min(availW / S.W, maxH / S.H);
     const cw = Math.max(1, Math.round(S.W * k)), ch = Math.max(1, Math.round(S.H * k)), dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
@@ -850,7 +1206,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
       x.beginPath(); x.arc(tx, ty, 12 * u, 0, 2 * Math.PI);
       x.fillStyle = 'rgba(9, 14, 32, .8)'; x.fill();
       x.fillStyle = '#f2c46d'; x.font = '700 ' + Math.round(16 * u) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(String(i + 1), tx, ty + u);
+      x.fillText(String(i + 1 + before()), tx, ty + u);
     });
     const g = S.drag && S.drag.ghost;
     if (g) {
@@ -895,7 +1251,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     const box = $('faces');
     box.textContent = '';
     S.faces.forEach((f, i) => {
-      const n = i + 1;
+      const n = i + 1 + before();
       const del = el('button', { type: 'button', class: 'del', 'aria-label': '拿掉第 ' + n + ' 位的圈' }, '拿掉');
       const darker = el('button', { type: 'button', class: 'darker', 'aria-label': '第 ' + n + ' 位暗一點' }, '暗');
       const lighter = el('button', { type: 'button', class: 'lighter', 'aria-label': '第 ' + n + ' 位亮一點' }, '亮');
@@ -929,16 +1285,24 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     if (rebuild !== false) buildCards();
     updateCards();
     draw();
+    drawTeam();
     $('hint').textContent = !has ? '' : !n ? '在臉上拉一個橢圓：從髮際到下巴'
-      : [n < CFG.maxFaces ? '還有其他人：在他的臉上點一下' : '', S.plan.full && S.edge[3] == null ? '虛線框拉到鞋底，手腳都在框裡' : ''].filter(Boolean).join('；');
+      : [n < faceCap() ? '還有其他人：在他的臉上點一下' : '', S.plan.full && S.edge[3] == null ? '虛線框拉到鞋底，手腳都在框裡' : ''].filter(Boolean).join('；');
     let block = '', soft = '';
+    const T = teamOn() && S.plan ? teamPlan() : null;      // 合照：放不放得下看拼好的樣子，不看這一張自己
     if (S.plan) {
       if (S.plan.per.some(p => p.out)) block = '圈不能超出照片';
+      else if (T) { block = T.block; soft = T.soft; }
       else if (S.plan.why) block = S.plan.why === 'too_close' ? '拍得太近，換一張遠一點的照片' : '放不下每一位：少圈一位，或換一張照片';
       else if (S.plan.smallPhoto) soft = '照片偏小，拍出來可能會糊';
     }
     if (has || S.flash) say('msg1', S.flash || block || soft, S.flash || block ? 'bad' : '');
     $('next').disabled = !n || !!block;
+    $('add').hidden = !has || !!DEMO; $('add').disabled = !canAdd();
+    $('add').title = has && !DEMO && teamFull() ? '合照最多 ' + CFG.mergeMax + ' 位' : '';
+    $('s1').classList.toggle('has', has);                 // 放了照片：右邊的卡片才有底色
+    $('hint').classList.toggle('first', has && !n);       // 還沒圈臉：提示放大，前面畫一個橢圓
+    showStep();
   }
 
   let raf = 0;
@@ -1033,7 +1397,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     if (d.mode === 'new' || d.mode === 'box') {
       // 用拉的：照拉的那一段；用點的：和上一個圈一樣大（還沒有圈就給一個預設的大小）
       const f = d.moved && d.ghost ? d.ghost : { cx: d.p0[0], cy: d.p0[1], ry: S.added || Math.max(minRy(), 0.07 * Math.min(S.W, S.H)) };
-      if (S.faces.length >= CFG.maxFaces) S.flash = '最多 ' + CFG.maxFaces + ' 位';
+      if (S.faces.length >= faceCap()) S.flash = teamOn() ? '合照最多 ' + CFG.mergeMax + ' 位' : '最多 ' + CFG.maxFaces + ' 位';
       else {
         const nf = { cx: clamp(f.cx, 0, S.W), cy: clamp(f.cy, 0, S.H), ry: f.ry, step: 0, occ: false, clothes: wearNew(DEFAULT_CLOTHES), hat: true };
         S.faces.push(nf);
@@ -1064,6 +1428,14 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   }
 
   // ---------- 第二個畫面 ----------
+  // 頂上的步驟：照片 → 場景 → 成品。只標示現在在哪一步，不能按（換步驟用卡片上的鈕）
+  function showStep() {
+    const k = S.screen === 1 ? 1 : S.url ? 3 : 2;
+    $('steps').querySelectorAll('li').forEach((li, i) => {
+      if (i + 1 === k) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.classList.toggle('done', i + 1 < k);
+    });
+  }
   function show(n) {
     S.screen = n;
     $('s1').hidden = n !== 1; $('s2').hidden = n !== 2;
@@ -1105,6 +1477,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
       const r = pl.region, c = document.createElement('canvas'), w = c.width = Math.max(1, Math.round((r[2] - r[0]) / 2)), h = c.height = Math.max(1, Math.round((r[3] - r[1]) / 2)), y = c.getContext('2d'), f = 14;
       y.imageSmoothingQuality = 'high';
       y.drawImage(S.src, (r[0] - pl.ox) / pl.s, (r[1] - pl.oy) / pl.s, (r[2] - r[0]) / pl.s, (r[3] - r[1]) / pl.s, 0, 0, w, h);
+      if (M.on) Bg.holesIn(pl, M.holes, 3).forEach(b => y.clearRect((b[0] - r[0]) / 2, (b[1] - r[1]) / 2, (b[2] - b[0]) / 2, (b[3] - b[1]) / 2));      // 合照裡沒有照片的地方：不畫灰色，露出背景
       y.globalCompositeOperation = 'destination-in';
       const soft = (g, n, a, b) => {
         g.addColorStop(0, a ? 'rgba(0,0,0,0)' : '#000'); g.addColorStop(Math.min(0.5, f / n), '#000');
@@ -1178,7 +1551,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     if (STYLE[S.style].clothes) S.faces.forEach((f, i) => cl.appendChild(wearRow(f, '第 ' + (i + 1) + ' 位')));
   }
   // 中世紀的衣服：選了一套，先給別人還沒用的顏色
-  function wearNew(base) { return Prompts.freeColor(base, S.faces.map(x => x.clothes)); }
+  function wearNew(base) { return Prompts.freeColor(base, (teamOn() ? facesOf(members()) : S.faces).map(x => x.clothes)); }      // 合照：別張照片的人選的也算
   // 一個人的衣服：選哪一套（選單）、哪一種顏色（色點，大的一半是主要那塊布；顏色的名稱在提示裡）、戴不戴頭飾（是哪一種在提示裡）
   function wearRow(f, who) {
     const sel = el('select', { 'aria-label': who + '的衣服' }, Prompts.CLOTHES_MENU.map(g => el('optgroup', { label: g.zh }, g.keys.map(k => el('option', { value: k }, Prompts.CLOTHES[k].zh)))));
@@ -1226,6 +1599,8 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
     $('clothes').hidden = !pick || !STYLE[S.style].clothes;
     $('opts').hidden = !pick || !STYLE[S.style].paste;
     $('print').classList.toggle('wait', S.busy);
+    $('s2').classList.toggle('pick', pick); $('s2').classList.toggle('done', done);      // 選的時候預覽上寫「預覽」；拍好了卡片最上面寫「拍好了」，「上一步」「換照片」變成連結
+    showStep();
   }
 
   function setPhase(p) {
@@ -1518,8 +1893,9 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
         if (!pl.heads1.every(h => ellipseIn(h, size))) throw new RangeError('face outside');
         const bg = await bgOf(S.place, S.style);
         const P = await Core.runAsync(Bg.prep(pixelsOf(S.src), plan.heads, plan.gains), { cancelled: cancelled });
-        const how = pl.mode === 'sit' ? Sit : Bg, image1 = await Core.runAsync(how.compose(P.bright, bg.img, pl), { cancelled: cancelled });
-        X = { sig: sig, P: P, pl: pl, frame: how.frameOf(pl), bg: bg.img, image1: image1, size: size, order: P.note.order, occluded: P.note.order.map(i => !!faces[i].occ), hand: plan.hand,
+        const holes = M.on && M.holes.length ? M.holes : null;      // 合照：拼好的照片裡沒有照片的地方，送出前換成背景
+        const how = pl.mode === 'sit' ? Sit : Bg, image1 = await Core.runAsync(how.compose(P.bright, bg.img, pl, holes), { cancelled: cancelled });
+        X = { sig: sig, P: P, pl: pl, frame: how.frameOf(pl, holes), merge: M.on ? M.info : null, bg: bg.img, image1: image1, size: size, order: P.note.order, occluded: P.note.order.map(i => !!faces[i].occ), hand: plan.hand,
           blobs: [await blobOf(image1, 'image/png')], imgs: {}, prepMs: 0, sample: !!S.isSample,
           from: S.isSample ? 'sample' : S.from };
         if (how === Sit) {                        // 鐘樓坡：身體要重畫，多送一張原照裡的整個人；空的背景放最後
@@ -1545,6 +1921,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
       if (cancelled()) return;
       const st = out.state;
       S.rec = recordOf(job, out, Math.round(performance.now() - t0));
+      if (X.merge) S.rec.merge = X.merge;      // 合照：幾張照片、怎麼拼的（只有數字）
       S.notes = st.checks.map(c => ({ checker: c.checker, attempt: c.attempt, summary: c.answer ? c.answer.summary : '', notes: c.answer ? c.answer.issues.map(i => i.note) : [] }));
       S.heavy = out.heavy.map(h => (h ? { shot: h.shot, result: h.result } : null));
       S.sent = X.image1;
@@ -1811,7 +2188,7 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   // ---------- 接上畫面 ----------
   const fileInput = $('file');
   ['pick', 'pick2', 'pick3'].forEach(id => $(id).addEventListener('click', () => {
-    if (id !== 'pick' && phoneOk()) return restart();
+    if (id !== 'pick' && (phoneOk() || teamOn())) return restart();      // 合照：空出這一格，可以再放一張，或按「不加了」
     fileInput.value = ''; fileInput.click();
   }));
   fileInput.addEventListener('change', () => openFile(fileInput.files && fileInput.files[0], 'file'));
@@ -1882,8 +2259,10 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
   board.addEventListener('keydown', onKey);
   let rz = 0;
   window.addEventListener('resize', () => { aim(null); clearTimeout(rz); rz = setTimeout(layout, 150); });   // 筆的圈是照舊的大小擺的，先收起來
-  $('next').addEventListener('click', () => { if (S.plan && !$('next').disabled) show(2); });
-  $('back').addEventListener('click', () => show(1));
+  $('next').addEventListener('click', () => { if (S.plan && !$('next').disabled) { if (teamOn()) join(); else show(2); } });
+  $('back').addEventListener('click', () => { if (M.on) unjoin(); else show(1); });
+  $('add').addEventListener('click', addOne);
+  $('skip').addEventListener('click', () => swapTo(null));
   $('shoot').addEventListener('click', shootNow);
   $('erase').addEventListener('click', startErase);
   $('undo').addEventListener('click', undoErase);
@@ -1932,6 +2311,8 @@ window.__ph0 = { before: Object.getOwnPropertyNames(window), ev: 'none' };
       trial: TRIAL, langgraph: G.shared.langgraph, count: countNow(), done: !!S.url,
       from: S.from, phone: { can: phoneOk(), wait: !!PH.tok, qr: !!PH.tok && !$('qr').hidden },
       out: { mode: O.mode, qr: !$('outBox').hidden && !$('outQr').hidden, phoneId: !!S.phoneId },
+      merge: { on: M.on, cur: M.cur, can: canAdd(), ids: M.ids.length, holes: M.holes.map(q => q.slice()), info: M.info ? JSON.parse(JSON.stringify(M.info)) : null,
+        photos: (teamOn() ? members() : M.list).map(m => (m ? { size: [m.W, m.H], from: m.from, phone: !!m.phoneId, faces: m.faces.map(f => [f.cx, f.cy, f.ry]), box: m.faces.length ? boxNow(m.faces.map(headOfFace), m).box : null } : null)) },
       erase: { can: !!S.fin, on: !!E.tok, ready: !!$('pad'), size: E.size, strokes: E.strokes.length, faces: S.fin ? S.fin.faces.map(f => [r4(f.ex), r4(f.ey), r4(f.rx), r4(f.ry)]) : [] },
       held: { prep: !!S.prep, heavy: !!S.heavy, sent: !!S.sent, rec: !!S.rec, result: !!$('result') }
     }),
